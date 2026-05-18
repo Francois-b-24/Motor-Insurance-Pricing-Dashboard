@@ -4,18 +4,17 @@ Executive summary, pricing waterfall, price elasticity simulation,
 segment-level optimization, competitive positioning, data quality.
 """
 
-import streamlit as st
-import pandas as pd
 import numpy as np
-import plotly.express as px
+import pandas as pd
 import plotly.graph_objects as go
+import streamlit as st
 from plotly.subplots import make_subplots
 
-from src.config import COLORS, SEGMENT_LABELS
 from src.components import fmt_number, kpi_card, section_header
+from src.config import COLORS, SEGMENT_LABELS
 
 
-def render(df, X, y, w, claim_count, df_model, results):
+def render(df):
     """Render the Commercial Pricing & Elasticity page."""
 
     st.title("💼 Commercial Pricing & Elasticity")
@@ -52,14 +51,17 @@ def render(df, X, y, w, claim_count, df_model, results):
     with exec_col3:
         kpi_card("Target Loss Ratio", f"{target_lr:.0%}")
 
+    _avg_sev_fmt = fmt_number(avg_sev, prefix="\u20ac")
+    _avg_pp_fmt = fmt_number(avg_pp, prefix="\u20ac", decimals=2)
+    _implied_fmt = fmt_number(implied_commercial, prefix="\u20ac", decimals=2)
     st.markdown(f"""
     **Key Portfolio Indicators:**
     | Metric | Value | Benchmark |
     |--------|-------|-----------|
     | Average Frequency | {avg_freq:.4f} | ~6-8% for motor TPL |
-    | Average Severity | {fmt_number(avg_sev, prefix='\u20ac')} | Varies by market |
-    | Pure Premium | {fmt_number(avg_pp, prefix='\u20ac', decimals=2)} | Technical price floor |
-    | Implied Commercial Premium (at {target_lr:.0%} LR) | {fmt_number(implied_commercial, prefix='\u20ac', decimals=2)} | Market-dependent |
+    | Average Severity | {_avg_sev_fmt} | Varies by market |
+    | Pure Premium | {_avg_pp_fmt} | Technical price floor |
+    | Implied Commercial Premium (at {target_lr:.0%} LR) | {_implied_fmt} | Market-dependent |
 
     *These figures establish the **technical price floor**. The commercial premium must cover risk, expenses,
     profit margin, and reinsurance costs while remaining competitive.*
@@ -171,9 +173,7 @@ def render(df, X, y, w, claim_count, df_model, results):
         prices = current_premium * (1 + price_changes)
 
         demand = current_policies * np.exp(base_elasticity * price_changes)
-        revenue = prices * demand
         profit = (prices - risk_premium) * demand
-        loss_ratio = risk_premium / prices
 
         optimal_idx = np.argmax(profit)
         optimal_price = prices[optimal_idx]
@@ -258,9 +258,17 @@ def render(df, X, y, w, claim_count, df_model, results):
     seg_pp["CommercialPremium"] = seg_pp["PurePremium"] * (1 + wf_expense + wf_commission + wf_profit + wf_reins) * (1 + wf_tax)
     seg_pp["MarketShare"] = seg_pp["Exposure"] / seg_pp["Exposure"].sum() * 100
 
-    np.random.seed(42)
+    st.warning(
+        "🧪 **Illustrative elasticities.** The dataset does not contain "
+        "quote/conversion data, so segment-level price elasticities are "
+        "drawn from a uniform distribution to demonstrate the workflow. In "
+        "production these would be estimated from a quote-conversion log "
+        "or a price A/B test."
+    )
+
+    rng_elast = np.random.default_rng(42)
     n_segs = len(seg_pp)
-    seg_pp["Elasticity"] = np.round(np.random.uniform(-1.2, -0.3, n_segs), 2)
+    seg_pp["Elasticity"] = np.round(rng_elast.uniform(-1.2, -0.3, n_segs), 2)
     seg_pp["OptimalAdjustment"] = seg_pp["Elasticity"].apply(
         lambda e: f"{-1/(2*abs(e)) * 10:+.1f}%" if abs(e) > 0 else "+0.0%"
     )
@@ -280,7 +288,7 @@ def render(df, X, y, w, claim_count, df_model, results):
     display_cols["Market Share (%)"] = display_cols["Market Share (%)"].round(1)
     display_cols["Frequency"] = display_cols["Frequency"].round(4)
 
-    st.dataframe(display_cols, use_container_width=True, hide_index=True)
+    st.dataframe(display_cols, width='stretch', hide_index=True)
 
     fig_seg_opt = make_subplots(specs=[[{"secondary_y": True}]])
     fig_seg_opt.add_trace(
@@ -311,23 +319,25 @@ def render(df, X, y, w, claim_count, df_model, results):
     # ── Competitive Positioning ──────────────────────────────────────
     section_header("🏁 Competitive Positioning Analysis")
 
-    st.markdown("""
-    *Simulated competitive landscape analysis. In production, this would be fed by market data,
-    competitor rate filings, and web-scraped quotes. For automotive insurers like Stellantis Insurance,
-    the competitive set includes both traditional insurers and OEM-backed programs.*
-    """)
+    st.warning(
+        "🧪 **Simulated competitive landscape.** Competitor premiums are "
+        "drawn from a uniform distribution around the in-house commercial "
+        "premium and exist purely to demonstrate the chart pattern. In "
+        "production this section would be fed by a price-comparison feed "
+        "or competitor rate filings."
+    )
 
-    np.random.seed(42)
+    rng_comp = np.random.default_rng(42)
     competitors = [
         "Our Premium", "Competitor A\n(Traditional)", "Competitor B\n(Digital)",
         "Competitor C\n(OEM Program)", "Competitor D\n(Bancassurance)",
     ]
     comp_premiums = [
         commercial_premium,
-        commercial_premium * np.random.uniform(0.9, 1.15),
-        commercial_premium * np.random.uniform(0.85, 1.0),
-        commercial_premium * np.random.uniform(0.95, 1.1),
-        commercial_premium * np.random.uniform(0.88, 1.05),
+        commercial_premium * rng_comp.uniform(0.9, 1.15),
+        commercial_premium * rng_comp.uniform(0.85, 1.0),
+        commercial_premium * rng_comp.uniform(0.95, 1.1),
+        commercial_premium * rng_comp.uniform(0.88, 1.05),
     ]
 
     comp_colors = [COLORS["primary"], "#95a5a6", "#95a5a6", "#95a5a6", "#95a5a6"]
@@ -393,7 +403,7 @@ def render(df, X, y, w, claim_count, df_model, results):
                 for v in completeness.values()
             ],
         })
-        st.dataframe(dq_df, use_container_width=True, hide_index=True)
+        st.dataframe(dq_df, width='stretch', hide_index=True)
 
     with dq_col2:
         st.markdown("#### Outlier Detection")
@@ -411,7 +421,7 @@ def render(df, X, y, w, claim_count, df_model, results):
             "Field": outliers.keys(),
             "Out-of-Range": outliers.values(),
         })
-        st.dataframe(out_df, use_container_width=True, hide_index=True)
+        st.dataframe(out_df, width='stretch', hide_index=True)
 
     with dq_col3:
         st.markdown("#### Distribution Checks")

@@ -4,15 +4,15 @@ Exposure distribution, frequency analysis, risk heatmaps, claims trend,
 segmentation by driver age, vehicle characteristics, bonus-malus.
 """
 
-import streamlit as st
-import pandas as pd
 import numpy as np
+import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
+import streamlit as st
 from plotly.subplots import make_subplots
 
-from src.config import COLORS, SEGMENT_LABELS
 from src.components import fmt_number, kpi_card, section_header
+from src.config import COLORS, SEGMENT_LABELS
 
 
 def render(df):
@@ -22,26 +22,50 @@ def render(df):
     st.markdown("*Explore the structure, risk distribution, and segmentation of the motor insurance portfolio.*")
 
     # --- KPI Row ---
+    total_exposure = df["Exposure"].sum()
+    avg_freq = df["ClaimNb"].sum() / total_exposure
+    avg_pp = df["TotalClaimAmount"].sum() / total_exposure
+    avg_sev = (
+        df.loc[df["ClaimNb"] > 0, "TotalClaimAmount"].sum()
+        / df.loc[df["ClaimNb"] > 0, "ClaimNb"].sum()
+        if (df["ClaimNb"] > 0).any() else 0
+    )
+    claims_pct = (df["ClaimNb"] > 0).mean() * 100
+
     col1, col2, col3, col4, col5, col6 = st.columns(6)
     with col1:
         kpi_card("Policies", fmt_number(len(df)))
     with col2:
-        kpi_card("Total Exposure", fmt_number(df['Exposure'].sum(), suffix="PY"))
-    with col3:
-        kpi_card("Total Claims", fmt_number(df['ClaimNb'].sum()))
-    with col4:
-        kpi_card("Avg Frequency", f"{df['ClaimNb'].sum() / df['Exposure'].sum():.4f}")
-    with col5:
-        avg_pp = df["TotalClaimAmount"].sum() / df["Exposure"].sum()
-        kpi_card("Avg Pure Premium", fmt_number(avg_pp, prefix="€"))
-    with col6:
-        avg_sev = (
-            df.loc[df["ClaimNb"] > 0, "TotalClaimAmount"].sum()
-            / df.loc[df["ClaimNb"] > 0, "ClaimNb"].sum()
-            if (df["ClaimNb"] > 0).any()
-            else 0
+        kpi_card(
+            "Total Exposure",
+            fmt_number(total_exposure, suffix=" PY"),
+            sublabel="policy-years",
         )
-        kpi_card("Avg Severity", fmt_number(avg_sev, prefix="€"))
+    with col3:
+        kpi_card(
+            "Total Claims",
+            fmt_number(df["ClaimNb"].sum()),
+            sublabel=f"{claims_pct:.1f}% of policies",
+        )
+    with col4:
+        kpi_card(
+            "Avg Frequency",
+            f"{avg_freq:.4f}",
+            sublabel="claims / exposure",
+        )
+    with col5:
+        kpi_card(
+            "Avg Pure Premium",
+            fmt_number(avg_pp, prefix="€"),
+            tone="green",
+            sublabel="freq × severity",
+        )
+    with col6:
+        kpi_card(
+            "Avg Severity",
+            fmt_number(avg_sev, prefix="€"),
+            sublabel="per claim",
+        )
 
     st.markdown("")
 
@@ -137,18 +161,19 @@ def render(df):
     # --- Claims Trend Over Time ---
     section_header("📈 Claims Trend Over Observation Period")
 
-    st.markdown("""
-    *Simulated monthly view of claim frequency evolution across the observation period (2003–2005).
-    Trend analysis is critical for identifying deterioration or improvement in risk experience,
-    and informs decisions on rate adequacy and model refresh timing.*
-    """)
+    st.warning(
+        "🧪 **Illustrative trend.** The freMTPL2 dataset does not expose a "
+        "transaction date — each policy is assigned to a random month "
+        "between 2003-01 and 2005-12. The slope of the trend reflects the "
+        "random assignment, not a real evolution of risk."
+    )
 
-    np.random.seed(123)
+    rng_trend = np.random.default_rng(123)
     n_policies = len(df)
     period_start = pd.Timestamp("2003-01-01")
     period_end = pd.Timestamp("2005-12-31")
     months_range = pd.date_range(period_start, period_end, freq="MS")
-    month_assign = np.random.choice(len(months_range), size=n_policies, replace=True)
+    month_assign = rng_trend.integers(0, len(months_range), size=n_policies)
     df_trend = df[["Exposure", "ClaimNb", "TotalClaimAmount"]].copy()
     df_trend["Month"] = [months_range[i] for i in month_assign]
 

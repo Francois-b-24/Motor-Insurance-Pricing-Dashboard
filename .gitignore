@@ -6,6 +6,7 @@ __pycache__/
 # Environments
 .env
 .venv
+.venv*/
 env/
 venv/
 
@@ -21,3 +22,21 @@ Thumbs.db
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local data snapshots and trained artifacts
+data/raw/*.parquet
+data/raw/*.csv
+artifacts/*.joblib
+artifacts/*.pkl
+artifacts/manifest.json
+
+# Tooling
+.coverage
+coverage.xml
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/

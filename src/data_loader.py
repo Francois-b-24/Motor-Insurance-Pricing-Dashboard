@@ -1,62 +1,90 @@
 """
 Data loading and preparation module.
-Uses the freMTPL2freq and freMTPL2sev datasets from sklearn (OpenML) —
-standard actuarial datasets for motor third-party liability insurance in France.
+
+Uses the freMTPL2freq and freMTPL2sev datasets — standard actuarial datasets
+for motor third-party liability insurance in France.
+
+A local Parquet snapshot is preferred (see ``scripts/snapshot_data.py``).
+If the snapshot is absent, the loader falls back to ``sklearn.fetch_openml``.
 """
 
-import pandas as pd
-import numpy as np
-import ssl
-import certifi
+from __future__ import annotations
+
+import hashlib
+import logging
 import os
+from pathlib import Path
+from typing import Final
 
-# Fix SSL certificate issue on macOS
-os.environ["SSL_CERT_FILE"] = certifi.where()
-ssl._create_default_https_context = ssl._create_unverified_context
+import certifi
+import numpy as np
+import pandas as pd
 
-from sklearn.datasets import fetch_openml
+# Provide a sane SSL trust store for sklearn / urllib without disabling
+# certificate verification (which would expose the process to MITM).
+os.environ.setdefault("SSL_CERT_FILE", certifi.where())
+
+from sklearn.datasets import fetch_openml  # noqa: E402
+
+logger = logging.getLogger(__name__)
+
+DATA_DIR: Final[Path] = Path(__file__).resolve().parents[1] / "data" / "raw"
+FREQ_PARQUET: Final[Path] = DATA_DIR / "freMTPL2freq.parquet"
+SEV_PARQUET: Final[Path] = DATA_DIR / "freMTPL2sev.parquet"
+FREQ_DATASET_ID: Final[int] = 41214
+SEV_DATASET_ID: Final[int] = 41215
 
 
-def load_data() -> pd.DataFrame:
-    """Load and prepare the freMTPL2freq dataset with severity for pure premium."""
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
-    # -------------------------------------------------------------------
-    # Fetch frequency data from OpenML
-    # -------------------------------------------------------------------
-    freq = fetch_openml(data_id=41214, as_frame=True, parser="auto")
-    df = freq.frame.copy()
 
-    # -------------------------------------------------------------------
-    # Fetch severity data from OpenML
-    # -------------------------------------------------------------------
-    try:
-        sev = fetch_openml(data_id=41215, as_frame=True, parser="auto")
-        df_sev = sev.frame.copy()
-        for col in df_sev.columns:
-            if df_sev[col].dtype == object:
-                df_sev[col] = df_sev[col].astype(str).str.strip("[]'\" ")
-        df_sev["IDpol"] = pd.to_numeric(df_sev["IDpol"], errors="coerce")
-        df_sev["ClaimAmount"] = pd.to_numeric(df_sev["ClaimAmount"], errors="coerce")
+def _load_openml_frame(dataset_id: int) -> pd.DataFrame:
+    """Fetch a frame from OpenML with a clear error if the call fails."""
+    logger.info("Fetching OpenML dataset %s", dataset_id)
+    return fetch_openml(data_id=dataset_id, as_frame=True, parser="auto").frame.copy()
 
-        # Aggregate severity per policy: total cost and average cost per claim
-        sev_agg = df_sev.groupby("IDpol").agg(
-            TotalClaimAmount=("ClaimAmount", "sum"),
-            AvgClaimAmount=("ClaimAmount", "mean"),
-            NbClaims_sev=("ClaimAmount", "count")
-        ).reset_index()
 
-        has_severity = True
-    except Exception:
-        has_severity = False
+def _load_frame(parquet_path: Path, dataset_id: int) -> pd.DataFrame:
+    """Read a parquet snapshot if present, otherwise fetch from OpenML."""
+    if parquet_path.exists():
+        logger.info("Loading %s from local snapshot (sha256=%s)", parquet_path.name, _sha256(parquet_path)[:12])
+        return pd.read_parquet(parquet_path)
+    logger.warning("Snapshot %s missing — falling back to OpenML (slow, network required)", parquet_path)
+    return _load_openml_frame(dataset_id)
 
-    # -------------------------------------------------------------------
-    # Basic type conversions
-    # -------------------------------------------------------------------
-    # OpenML/ARFF can return values wrapped in brackets (e.g. '[6.352192E-1]')
-    # Strip brackets from all object columns before numeric conversion
+
+def _strip_arff_brackets(df: pd.DataFrame) -> pd.DataFrame:
+    """OpenML/ARFF wraps values in brackets (e.g. ``'[6.35E-1]'``). Strip them."""
     for col in df.columns:
         if df[col].dtype == object:
             df[col] = df[col].astype(str).str.strip("[]'\" ")
+    return df
+
+
+def load_data() -> pd.DataFrame:
+    """Load and prepare the freMTPL2freq dataset with severity for pure premium.
+
+    Reads parquet snapshots from ``data/raw/`` when available, otherwise falls
+    back to OpenML. Raises a clear error if neither path works — silent fallback
+    to simulated severity has been removed because it produced misleading
+    downstream metrics.
+    """
+    df = _strip_arff_brackets(_load_frame(FREQ_PARQUET, FREQ_DATASET_ID))
+    df_sev = _strip_arff_brackets(_load_frame(SEV_PARQUET, SEV_DATASET_ID))
+
+    df_sev["IDpol"] = pd.to_numeric(df_sev["IDpol"], errors="coerce")
+    df_sev["ClaimAmount"] = pd.to_numeric(df_sev["ClaimAmount"], errors="coerce")
+
+    sev_agg = df_sev.groupby("IDpol").agg(
+        TotalClaimAmount=("ClaimAmount", "sum"),
+        AvgClaimAmount=("ClaimAmount", "mean"),
+        NbClaims_sev=("ClaimAmount", "count"),
+    ).reset_index()
 
     numeric_cols = ["IDpol", "Exposure", "ClaimNb", "VehPower", "VehAge",
                     "DrivAge", "BonusMalus", "Density"]
@@ -69,25 +97,9 @@ def load_data() -> pd.DataFrame:
     df["VehGas"] = df["VehGas"].astype(str).str.strip("'\"")
     df["Region"] = df["Region"].astype(str).str.strip("'\"")
 
-    # -------------------------------------------------------------------
-    # Merge severity data
-    # -------------------------------------------------------------------
-    if has_severity:
-        df = df.merge(sev_agg, on="IDpol", how="left")
-        df["TotalClaimAmount"] = df["TotalClaimAmount"].fillna(0)
-        df["AvgClaimAmount"] = df["AvgClaimAmount"].fillna(0)
-    else:
-        # Simulate severity if dataset unavailable
-        np.random.seed(42)
-        mask = df["ClaimNb"] > 0
-        df["TotalClaimAmount"] = 0.0
-        df.loc[mask, "TotalClaimAmount"] = np.random.lognormal(
-            mean=7.5, sigma=1.0, size=mask.sum()
-        ) * df.loc[mask, "ClaimNb"]
-        df["AvgClaimAmount"] = 0.0
-        df.loc[mask, "AvgClaimAmount"] = (
-            df.loc[mask, "TotalClaimAmount"] / df.loc[mask, "ClaimNb"]
-        )
+    df = df.merge(sev_agg, on="IDpol", how="left")
+    df["TotalClaimAmount"] = df["TotalClaimAmount"].fillna(0)
+    df["AvgClaimAmount"] = df["AvgClaimAmount"].fillna(0)
 
     # -------------------------------------------------------------------
     # Filters (standard actuarial cleaning)
@@ -144,45 +156,85 @@ def load_data() -> pd.DataFrame:
     return df
 
 
-def get_modeling_data(df: pd.DataFrame, max_rows=100_000):
-    """
-    Prepare X, y, weights for frequency modeling.
-    Sub-samples to max_rows (stratified on ClaimNb) to limit memory usage.
-    Returns X (DataFrame), y (Series), w (Series/array), claim_count, df_model.
-    """
-    features = ["VehPower", "VehAge", "DrivAge", "BonusMalus", "LogDensity",
-                "Area", "VehGas", "VehBrand", "Region"]
+FEATURES: Final[list[str]] = [
+    "VehPower", "VehAge", "DrivAge", "BonusMalus", "LogDensity",
+    "Area", "VehGas", "VehBrand", "Region",
+]
+CAT_COLS: Final[list[str]] = ["Area", "VehGas", "VehBrand", "Region"]
 
+
+def _encode(df_model: pd.DataFrame, drop_first: bool) -> pd.DataFrame:
+    """One-hot encode the categorical features.
+
+    ``drop_first=True`` is appropriate for GLM (avoids perfect collinearity);
+    ``drop_first=False`` is appropriate for tree models (which benefit from
+    explicit reference-level columns).
+    """
+    encoded = pd.get_dummies(
+        df_model[FEATURES],
+        columns=CAT_COLS,
+        drop_first=drop_first,
+        dtype=float,
+    )
+    return encoded.apply(pd.to_numeric, errors="coerce").fillna(0).astype(float)
+
+
+def get_modeling_data(df: pd.DataFrame, max_rows: int = 100_000):
+    """Prepare modeling matrices for frequency and severity models.
+
+    Sub-samples to ``max_rows`` (stratified on ``ClaimNb``) to limit memory on
+    Streamlit Cloud. All claim rows are retained; only non-claim rows are
+    sampled. Returns two encodings (GLM vs XGBoost) so each model uses the
+    appropriate parameterisation.
+
+    Returns
+    -------
+    X_glm : pd.DataFrame
+        One-hot encoded features with ``drop_first=True`` (GLM-ready).
+    X_xgb : pd.DataFrame
+        One-hot encoded features with ``drop_first=False`` (XGBoost-ready).
+    y : np.ndarray
+        Observed claim frequency (``ClaimNb / Exposure``). Kept for backward
+        compatibility — GLM training now uses ``claim_count`` + log-exposure
+        offset (see ``models.train_glm_frequency``).
+    w : np.ndarray
+        Exposure (years), used as ``freq_weights`` / offset.
+    claim_count : np.ndarray
+        Observed ``ClaimNb`` per policy (Poisson target).
+    df_model : pd.DataFrame
+        Aligned slice of the input DataFrame for downstream pages (severity,
+        bins, segment-level monitoring).
+    """
     bin_cols = ["DrivAge_bin", "VehAge_bin", "VehPower_bin", "BonusMalus_bin"]
-    cols_needed = features + ["ClaimNb", "Exposure", "Frequency",
-                               "TotalClaimAmount", "Severity", "PurePremium"] + \
-                  [c for c in bin_cols if c in df.columns]
-    df_model = df[cols_needed].dropna(subset=features).copy()
+    cols_needed = FEATURES + [
+        "ClaimNb", "Exposure", "Frequency",
+        "TotalClaimAmount", "Severity", "PurePremium",
+    ] + [c for c in bin_cols if c in df.columns]
+    df_model = df[cols_needed].dropna(subset=FEATURES).copy()
 
-    # Sub-sample if dataset is too large (memory constraint on Streamlit Cloud)
+    rng_seed = 42
     if len(df_model) > max_rows:
         has_claim = df_model["ClaimNb"] > 0
-        n_claims = has_claim.sum()
-        n_no_claims = (~has_claim).sum()
-        # Keep all claims, sample from non-claims
+        n_claims = int(has_claim.sum())
+        n_no_claims = int((~has_claim).sum())
         n_sample_no_claims = max_rows - n_claims
-        if n_sample_no_claims > 0 and n_sample_no_claims < n_no_claims:
+        if 0 < n_sample_no_claims < n_no_claims:
             idx_claims = df_model[has_claim].index
             idx_no_claims = df_model[~has_claim].sample(
-                n=n_sample_no_claims, random_state=42
+                n=n_sample_no_claims, random_state=rng_seed
             ).index
             df_model = df_model.loc[idx_claims.union(idx_no_claims)].copy()
         else:
-            df_model = df_model.sample(n=max_rows, random_state=42).copy()
+            df_model = df_model.sample(n=max_rows, random_state=rng_seed).copy()
+        logger.info(
+            "Sub-sampled modeling data to %d rows (all %d claims retained)",
+            len(df_model), n_claims,
+        )
 
-    # One-hot encode categoricals
-    cat_cols = ["Area", "VehGas", "VehBrand", "Region"]
-    df_encoded = pd.get_dummies(df_model[features], columns=cat_cols, drop_first=True,
-                                 dtype=float)
+    X_glm = _encode(df_model, drop_first=True)
+    X_xgb = _encode(df_model, drop_first=False)
+    y = df_model["Frequency"].to_numpy()
+    w = df_model["Exposure"].to_numpy()
+    claim_count = df_model["ClaimNb"].to_numpy()
 
-    X = df_encoded.apply(pd.to_numeric, errors="coerce").fillna(0).astype(float)
-    y = df_model["Frequency"].values
-    w = df_model["Exposure"].values
-    claim_count = df_model["ClaimNb"].values
-
-    return X, y, w, claim_count, df_model
+    return X_glm, X_xgb, y, w, claim_count, df_model

@@ -4,18 +4,18 @@ Frequency x Severity decomposition, pure premium analysis by segment,
 severity distribution, model vs actual comparison.
 """
 
-import streamlit as st
-import pandas as pd
 import numpy as np
+import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
+import streamlit as st
 from plotly.subplots import make_subplots
 
-from src.config import COLORS, SEGMENT_LABELS
 from src.components import fmt_number, kpi_card, section_header
+from src.config import COLORS, SEGMENT_LABELS
 
 
-def render(df, X, y, w, claim_count, df_model, results):
+def render(df, results):
     """Render the Pure Premium page."""
 
     st.title("💰 Pure Premium Analysis")
@@ -139,7 +139,6 @@ def render(df, X, y, w, claim_count, df_model, results):
 
     severity_analysis = results.get("severity_analysis", {})
     sev_train = results.get("sev_train", np.array([]))
-    cc_train = results.get("cc_train", np.array([]))
 
     if severity_analysis and len(sev_train) > 0:
         sev_nonzero = sev_train[sev_train > 0]
@@ -226,7 +225,7 @@ def render(df, X, y, w, claim_count, df_model, results):
                 fmt_number(severity_analysis.get('p99.9', 0), prefix="\u20ac"),
             ],
         }
-        st.dataframe(pd.DataFrame(percentiles_data), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(percentiles_data), width='stretch', hide_index=True)
 
         # Extreme values analysis
         st.markdown("#### Extreme Values Analysis")
@@ -270,3 +269,19 @@ def render(df, X, y, w, claim_count, df_model, results):
             st.metric("Mean Predicted", fmt_number(xgb_pp_metrics.get('Mean Predicted', 0), prefix="\u20ac"))
             st.metric("Mean Actual", fmt_number(xgb_pp_metrics.get('Mean Actual', 0), prefix="\u20ac"))
             st.metric("Gini", f"{xgb_pp_metrics.get('Gini', 0):.4f}")
+
+    sev_metrics = results.get("sev_metrics_claims_only", {})
+    if sev_metrics:
+        st.markdown("#### Gamma GLM Severity \u2014 evaluated on claims only")
+        st.caption(
+            "Severity Gini is computed on the **claims-only** subset of the "
+            "test set. Evaluating severity over non-claim rows would inflate "
+            "the metric since the model predicts a near-constant value there."
+        )
+        sev_c1, sev_c2, sev_c3 = st.columns(3)
+        with sev_c1:
+            st.metric("Mean Predicted", fmt_number(sev_metrics.get("Mean Predicted", 0), prefix="\u20ac"))
+        with sev_c2:
+            st.metric("Mean Actual", fmt_number(sev_metrics.get("Mean Actual", 0), prefix="\u20ac"))
+        with sev_c3:
+            st.metric("Gini (claims only)", f"{sev_metrics.get('Gini', 0):.4f}")

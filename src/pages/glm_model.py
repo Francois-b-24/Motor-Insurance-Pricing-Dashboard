@@ -4,18 +4,18 @@ Poisson GLM for frequency modeling and Gamma GLM for severity,
 relativities, premium simulator, diagnostics, pricing table export.
 """
 
-import streamlit as st
-import pandas as pd
 import numpy as np
+import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import statsmodels.api as sm
+import streamlit as st
 
-from src.config import COLORS, SEGMENT_LABELS
 from src.components import fmt_number, kpi_card, section_header
+from src.config import COLORS, SEGMENT_LABELS
 
 
-def render(df, X, y, w, claim_count, df_model, results):
+def render(df, results):
     """Render the GLM Pricing Model page."""
 
     st.title("🎯 GLM Pricing Model")
@@ -25,9 +25,11 @@ def render(df, X, y, w, claim_count, df_model, results):
     )
 
     glm = results["glm_results"]
+    X = results["X_test"]
+    n_train = len(results["df_model"])
 
     st.caption(
-        f"📐 *Model trained on a stratified sample of {len(X):,.0f} policies "
+        f"📐 *Model trained on a stratified sample of {n_train:,.0f} policies "
         f"(all claims retained) from {len(df):,.0f} total policies.*"
     )
 
@@ -109,7 +111,7 @@ def render(df, X, y, w, claim_count, df_model, results):
         display_df["P-value"] = display_df["P-value"].apply(
             lambda x: f"{x:.2e}" if x < 0.001 else f"{x:.4f}")
         display_df["Relativity"] = display_df["Relativity"].round(4)
-        st.dataframe(display_df, use_container_width=True, hide_index=True)
+        st.dataframe(display_df, width='stretch', hide_index=True)
 
     # --- Severity Model ---
     section_header("📐 Severity Model — Gamma GLM")
@@ -158,7 +160,7 @@ def render(df, X, y, w, claim_count, df_model, results):
             sev_display["Relativity"] = sev_display["Relativity"].round(4)
             sev_display["P-value"] = sev_display["P-value"].apply(
                 lambda x: f"{x:.2e}" if x < 0.001 else f"{x:.4f}")
-            st.dataframe(sev_display, use_container_width=True, hide_index=True)
+            st.dataframe(sev_display, width='stretch', hide_index=True)
     else:
         st.info("Severity model could not be fitted (insufficient claims data). Using portfolio average severity.")
 
@@ -196,31 +198,40 @@ def render(df, X, y, w, claim_count, df_model, results):
 
     sim_input_c = sm.add_constant(sim_input, has_constant="add")
 
+    # Predict frequency with 95% confidence interval (Wald, on the link scale,
+    # then transformed back to the response).
+    sim_freq = float(glm.predict(sim_input_c)[0])
     try:
-        sim_freq = glm.predict(sim_input_c)[0]
-    except Exception:
-        sim_freq = df["Frequency"].mean() if "Frequency" in df.columns else 0.07
+        sim_freq_pred = glm.get_prediction(sim_input_c)
+        sim_freq_ci = sim_freq_pred.conf_int(alpha=0.05)
+        sim_freq_lo, sim_freq_hi = float(sim_freq_ci[0, 0]), float(sim_freq_ci[0, 1])
+    except (AttributeError, ValueError, np.linalg.LinAlgError):
+        sim_freq_lo = sim_freq_hi = sim_freq
 
     glm_sev = results.get("glm_sev_results")
     if glm_sev is not None:
-        try:
-            sim_sev = glm_sev.predict(sim_input_c)[0]
-        except Exception:
-            sim_sev = results["avg_severity"]
+        sim_sev = float(glm_sev.predict(sim_input_c)[0])
     else:
-        sim_sev = results["avg_severity"]
+        sim_sev = float(results["avg_severity"])
 
     sim_pp = sim_freq * sim_sev
+    sim_pp_lo = sim_freq_lo * sim_sev
+    sim_pp_hi = sim_freq_hi * sim_sev
     avg_freq = df["ClaimNb"].sum() / df["Exposure"].sum()
     avg_pp = df["TotalClaimAmount"].sum() / df["Exposure"].sum()
 
     sim_r1, sim_r2, sim_r3, sim_r4 = st.columns(4)
     with sim_r1:
         kpi_card("Predicted Frequency", f"{sim_freq:.4f}")
+        st.caption(f"95% CI: [{sim_freq_lo:.4f}, {sim_freq_hi:.4f}]")
     with sim_r2:
         kpi_card("Predicted Severity", fmt_number(sim_sev, prefix="€"))
     with sim_r3:
         kpi_card("Pure Premium", fmt_number(sim_pp, prefix="€"), green=True)
+        st.caption(
+            f"95% CI: [{fmt_number(sim_pp_lo, prefix='€')}, "
+            f"{fmt_number(sim_pp_hi, prefix='€')}]"
+        )
     with sim_r4:
         kpi_card("vs Portfolio Avg", f"{sim_pp / avg_pp:.2f}x")
 
@@ -280,23 +291,19 @@ def render(df, X, y, w, claim_count, df_model, results):
                 "✅ No overdispersion" if diagnostics.get('dean_pvalue', 1) > 0.05 else "⚠️ Overdispersion detected",
             ],
         })
-        st.dataframe(test_results, use_container_width=True, hide_index=True)
+        st.dataframe(test_results, width='stretch', hide_index=True)
 
         # Residual plots
         st.markdown("#### Residual Analysis")
         res_col1, res_col2 = st.columns(2)
 
+        # Residual arrays are already capped at 10 000 by ``compute_glm_diagnostics``,
+        # no need to re-sample here.
         with res_col1:
             pearson_res = diagnostics.get('pearson_residuals', np.array([]))
             if len(pearson_res) > 0:
-                sample_size = min(10000, len(pearson_res))
-                if sample_size < len(pearson_res):
-                    sample_idx = np.random.choice(len(pearson_res), size=sample_size, replace=False)
-                    pearson_res_sample = pearson_res[sample_idx]
-                else:
-                    pearson_res_sample = pearson_res
                 fig_pearson = px.histogram(
-                    x=pearson_res_sample, nbins=50,
+                    x=pearson_res, nbins=50,
                     title="Pearson Residuals Distribution",
                     color_discrete_sequence=[COLORS["secondary"]],
                 )
@@ -310,14 +317,8 @@ def render(df, X, y, w, claim_count, df_model, results):
         with res_col2:
             deviance_res = diagnostics.get('deviance_residuals', np.array([]))
             if len(deviance_res) > 0:
-                sample_size = min(10000, len(deviance_res))
-                if sample_size < len(deviance_res):
-                    sample_idx = np.random.choice(len(deviance_res), size=sample_size, replace=False)
-                    deviance_res_sample = deviance_res[sample_idx]
-                else:
-                    deviance_res_sample = deviance_res
                 fig_dev = px.histogram(
-                    x=deviance_res_sample, nbins=50,
+                    x=deviance_res, nbins=50,
                     title="Deviance Residuals Distribution",
                     color_discrete_sequence=[COLORS["accent"]],
                 )
@@ -375,7 +376,7 @@ def render(df, X, y, w, claim_count, df_model, results):
         lambda x: fmt_number(x, prefix="\u20ac", decimals=2))
     pricing_display["Relativity"] = pricing_display["Relativity"].round(3)
 
-    st.dataframe(pricing_display, use_container_width=True, hide_index=True)
+    st.dataframe(pricing_display, width='stretch', hide_index=True)
 
     csv_data = seg_pricing.to_csv(index=False).encode('utf-8')
     st.download_button(

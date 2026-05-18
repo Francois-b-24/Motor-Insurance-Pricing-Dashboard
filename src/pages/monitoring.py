@@ -3,14 +3,14 @@ Page 5 — Model Monitoring & Drift Detection
 A/E ratios, PSI drift detection, residual analysis, segment-level monitoring.
 """
 
-import streamlit as st
-import pandas as pd
 import numpy as np
+import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
+import streamlit as st
 
-from src.config import COLORS, SEGMENT_LABELS
 from src.components import kpi_card, section_header
+from src.config import COLORS, SEGMENT_LABELS
 
 
 def _compute_psi(expected, actual, bins=10):
@@ -25,20 +25,28 @@ def _compute_psi(expected, actual, bins=10):
     return np.sum((act_pct - exp_pct) * np.log(act_pct / exp_pct))
 
 
-def render(df, X, y, w, claim_count, df_model, results):
+def render(df, results):
     """Render the Model Monitoring page."""
+    df_model = results["df_model"]
 
     st.title("📈 Model Monitoring & Drift Detection")
-    st.markdown("""
-    *Continuous monitoring ensures pricing models remain accurate.
-    These are the key KPIs a pricing actuary tracks regularly.*
-    """)
+    st.markdown(
+        "*Continuous monitoring ensures pricing models remain accurate. "
+        "These are the key KPIs a pricing actuary tracks regularly.*"
+    )
 
-    # Simulate monthly periods
-    np.random.seed(42)
+    st.warning(
+        "🧪 **Illustrative monitoring view.** The freMTPL2 dataset does not "
+        "expose a transaction date, so the monthly periods below are "
+        "assigned at random on the test set. The A/E ratio is therefore "
+        "mathematically centred on 1 by construction. See the "
+        "**Methodology** page for the full disclosure."
+    )
+
+    rng = np.random.default_rng(42)
     n_test = len(results["y_test"])
     months = pd.date_range("2024-01-01", periods=12, freq="MS")
-    month_assign = np.random.choice(range(12), size=n_test)
+    month_assign = rng.integers(0, 12, size=n_test)
 
     mon_df = pd.DataFrame({
         "month": [months[i] for i in month_assign],
@@ -132,7 +140,8 @@ def render(df, X, y, w, claim_count, df_model, results):
         st.plotly_chart(fig_rh, width='stretch')
 
     with col_res2:
-        sample_idx = np.random.choice(len(pred), size=min(3000, len(pred)), replace=False)
+        rng_res = np.random.default_rng(123)
+        sample_idx = rng_res.choice(len(pred), size=min(3000, len(pred)), replace=False)
         fig_rs = px.scatter(
             x=pred[sample_idx], y=residuals[sample_idx], opacity=0.3,
             title=f"{resid_model} — Residuals vs Predicted",
@@ -160,7 +169,8 @@ def render(df, X, y, w, claim_count, df_model, results):
     if seg_var_mon in df_model.columns:
         seg_values = df_model.loc[test_idx, seg_var_mon].values
     else:
-        seg_values = np.random.choice(df[seg_var_mon].dropna().unique(), size=len(results["y_test"]))
+        rng_seg = np.random.default_rng(7)
+        seg_values = rng_seg.choice(df[seg_var_mon].dropna().unique(), size=len(results["y_test"]))
 
     seg_ae_df = pd.DataFrame({
         "segment": seg_values, "y_true": results["y_test"],

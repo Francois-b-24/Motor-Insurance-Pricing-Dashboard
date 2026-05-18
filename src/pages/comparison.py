@@ -3,18 +3,18 @@ Page 4 — GLM vs XGBoost
 Model benchmarking, lift curves, double lift analysis, SHAP interpretability.
 """
 
-import streamlit as st
-import pandas as pd
 import numpy as np
+import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
+import streamlit as st
 from plotly.subplots import make_subplots
 
-from src.config import COLORS
 from src.components import section_header
+from src.config import COLORS
 
 
-def render(df, X, y, w, claim_count, df_model, results):
+def render(results):
     """Render the GLM vs XGBoost comparison page."""
 
     st.title("🤖 GLM vs XGBoost — Model Comparison")
@@ -92,7 +92,7 @@ def render(df, X, y, w, claim_count, df_model, results):
         title_text="Ordered Lift: Do models correctly rank risk?",
     )
     fig_lift.update_xaxes(tickangle=-45)
-    st.plotly_chart(fig_lift, use_container_width=True)
+    st.plotly_chart(fig_lift, width='stretch')
 
     # --- Double Lift ---
     section_header("⚖️ Double Lift — Where Do Models Disagree?")
@@ -139,7 +139,7 @@ def render(df, X, y, w, claim_count, df_model, results):
         yaxis_title="Average Frequency",
         template="plotly_white", height=400,
     )
-    st.plotly_chart(fig_dl, use_container_width=True)
+    st.plotly_chart(fig_dl, width='stretch')
 
     # --- SHAP ---
     section_header("🔍 SHAP Interpretability — XGBoost")
@@ -153,7 +153,9 @@ def render(df, X, y, w, claim_count, df_model, results):
         import shap
 
         xgb_model = results["xgb_model"]
-        X_test = results["X_test"]
+        # SHAP must use the matrix the XGBoost model was trained on
+        # (drop_first=False, so reference-level columns are present).
+        X_test = results.get("X_test_xgb", results["X_test"])
         sample_size = min(1000, len(X_test))
         X_sample = X_test.iloc[:sample_size]
 
@@ -171,7 +173,7 @@ def render(df, X, y, w, claim_count, df_model, results):
             title="Top 15 Features by Mean |SHAP| Value",
         )
         fig_shap.update_layout(template="plotly_white", height=500, showlegend=False)
-        st.plotly_chart(fig_shap, use_container_width=True)
+        st.plotly_chart(fig_shap, width='stretch')
 
         if "BonusMalus" in X_sample.columns:
             st.markdown("#### SHAP Dependence — Bonus-Malus")
@@ -184,7 +186,7 @@ def render(df, X, y, w, claim_count, df_model, results):
                 color_continuous_scale="Viridis", opacity=0.5,
             )
             fig_dep.update_layout(template="plotly_white", height=400)
-            st.plotly_chart(fig_dep, use_container_width=True)
+            st.plotly_chart(fig_dep, width='stretch')
 
     except Exception as e:
         st.warning(f"SHAP analysis requires the `shap` library. Error: {e}")
@@ -209,4 +211,4 @@ def render(df, X, y, w, claim_count, df_model, results):
             "⚠️ More complex", "⚠️ Needs explainability layer",
         ],
     })
-    st.dataframe(pros_cons, use_container_width=True, hide_index=True)
+    st.dataframe(pros_cons, width='stretch', hide_index=True)

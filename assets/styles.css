@@ -1,0 +1,275 @@
+/* ──────────────────────────────────────────────────────────────────────── */
+/* Layout                                                                   */
+/* ──────────────────────────────────────────────────────────────────────── */
+.main .block-container {
+    padding-top: 1.25rem;
+    padding-bottom: 2rem;
+    max-width: 1400px;
+}
+
+h1, h2, h3 { letter-spacing: -0.01em; }
+h1 { margin-bottom: 0.25rem; }
+
+/* ──────────────────────────────────────────────────────────────────────── */
+/* KPI cards                                                                */
+/* ──────────────────────────────────────────────────────────────────────── */
+
+/* Per-tone palette: --grad-from / --grad-to drive the gradient, --halo is
+   the glow tint visible on hover. Adding a new tone is one block here. */
+.kpi-card.kpi-tone-blue,
+.kpi-card {
+    --grad-from: #1e3a5f;
+    --grad-to:   #3d7bc7;
+    --halo:      rgba(61, 123, 199, 0.35);
+}
+.kpi-card.kpi-tone-green,
+.kpi-card-green {
+    --grad-from: #0f6f48;
+    --grad-to:   #2ecc71;
+    --halo:      rgba(46, 204, 113, 0.35);
+}
+.kpi-card.kpi-tone-amber {
+    --grad-from: #b06d00;
+    --grad-to:   #f39c12;
+    --halo:      rgba(243, 156, 18, 0.35);
+}
+.kpi-card.kpi-tone-red {
+    --grad-from: #8a1f1f;
+    --grad-to:   #e74c3c;
+    --halo:      rgba(231, 76, 60, 0.35);
+}
+
+/* Common card surface — keeps the legacy .kpi-card-green selector working
+   so we don't have to touch existing pages immediately. */
+.kpi-card,
+.kpi-card-green {
+    position: relative;
+    border-radius: 16px;
+    padding: 18px 22px 16px;
+    color: #ffffff;
+    background:
+        linear-gradient(135deg, var(--grad-from) 0%, var(--grad-to) 100%);
+    box-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.18) inset,
+        0 10px 24px -12px rgba(0, 0, 0, 0.35),
+        0 4px 10px -4px rgba(0, 0, 0, 0.18);
+    margin-bottom: 12px;
+    overflow: hidden;
+    isolation: isolate;
+    will-change: transform;
+    transform: translateZ(0); /* trigger compositing once */
+    transition:
+        transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1),
+        box-shadow 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    animation: kpiFadeIn 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* Glossy diagonal highlight, painted as a pseudo-element so it doesn't
+   interfere with text layout. */
+.kpi-card::before,
+.kpi-card-green::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(120% 80% at 0% 0%,
+            rgba(255, 255, 255, 0.18) 0%,
+            rgba(255, 255, 255, 0)   55%);
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* Bottom accent strip — same hue as --halo, gives the card a "data badge"
+   feel without adding markup. */
+.kpi-card::after,
+.kpi-card-green::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 3px;
+    background: linear-gradient(90deg,
+        rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.05));
+    opacity: 0.55;
+    pointer-events: none;
+}
+
+/* Hover state — hover-capable pointers only (so iPad/iPhone don't get the
+   sticky :hover after a tap). */
+@media (hover: hover) and (pointer: fine) {
+    .kpi-card:hover,
+    .kpi-card-green:hover {
+        transform: translateY(-3px);
+        box-shadow:
+            0 1px 0 rgba(255, 255, 255, 0.22) inset,
+            0 16px 30px -14px rgba(0, 0, 0, 0.45),
+            0 0 0 1px rgba(255, 255, 255, 0.06),
+            0 10px 32px -10px var(--halo);
+    }
+}
+
+/* Focus-visible (for keyboard navigation through future buttons inside) */
+.kpi-card:focus-within,
+.kpi-card-green:focus-within {
+    outline: 2px solid var(--halo);
+    outline-offset: 2px;
+}
+
+/* Inner layout */
+.kpi-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    position: relative; z-index: 1;
+}
+.kpi-card h3,
+.kpi-card-green h3 {
+    margin: 0;
+    font-size: 11px;
+    font-weight: 600;
+    opacity: 0.86;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: rgba(255, 255, 255, 0.92);
+}
+.kpi-card h1,
+.kpi-card-green h1 {
+    position: relative; z-index: 1;
+    margin: 6px 0 0 0;
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;       /* aligns digits across cards */
+    font-feature-settings: "tnum" 1, "lnum" 1;
+}
+.kpi-sublabel {
+    position: relative; z-index: 1;
+    margin-top: 6px;
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, 0.78);
+    font-weight: 500;
+    letter-spacing: 0.2px;
+}
+
+/* Delta pill */
+.kpi-delta {
+    position: relative; z-index: 1;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.18);
+    color: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    white-space: nowrap;
+}
+.kpi-delta-up {
+    background: rgba(46, 204, 113, 0.28);
+    box-shadow: inset 0 0 0 1px rgba(46, 204, 113, 0.4);
+}
+.kpi-delta-down {
+    background: rgba(231, 76, 60, 0.28);
+    box-shadow: inset 0 0 0 1px rgba(231, 76, 60, 0.4);
+}
+
+@keyframes kpiFadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Respect users who disable motion. */
+@media (prefers-reduced-motion: reduce) {
+    .kpi-card,
+    .kpi-card-green {
+        animation: none;
+        transition: none;
+    }
+    .kpi-card:hover,
+    .kpi-card-green:hover { transform: none; }
+}
+
+/* ──────────────────────────────────────────────────────────────────────── */
+/* Section headers                                                          */
+/* ──────────────────────────────────────────────────────────────────────── */
+.section-header {
+    background: linear-gradient(90deg, #1e3a5f, #3d7bc7);
+    color: #ffffff;
+    padding: 10px 18px;
+    border-radius: 8px;
+    margin: 22px 0 14px 0;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: 0.1px;
+}
+
+/* ──────────────────────────────────────────────────────────────────────── */
+/* Sidebar hint banner                                                      */
+/* ──────────────────────────────────────────────────────────────────────── */
+.sidebar-hint {
+    background: #eef3fb;
+    border-radius: 10px;
+    padding: 10px 16px;
+    margin-bottom: 14px;
+    font-size: 14px;
+    color: #2a3b55;
+    border-left: 4px solid #3d7bc7;
+}
+
+/* ──────────────────────────────────────────────────────────────────────── */
+/* Footer                                                                   */
+/* ──────────────────────────────────────────────────────────────────────── */
+.footer {
+    text-align: center;
+    padding: 24px 0 8px;
+    color: #8a8a8a;
+    font-size: 13px;
+    border-top: 1px solid rgba(0, 0, 0, 0.06);
+    margin-top: 36px;
+}
+
+/* ──────────────────────────────────────────────────────────────────────── */
+/* Streamlit native widgets                                                 */
+/* ──────────────────────────────────────────────────────────────────────── */
+[data-testid="stMetricLabel"] {
+    font-size: 0.85rem !important;
+    opacity: 0.85;
+}
+[data-testid="stDataFrame"] {
+    border-radius: 10px;
+    overflow: hidden;
+}
+[data-testid="stExpander"] {
+    border-radius: 10px;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+/* Hide Streamlit's default chrome */
+#MainMenu { visibility: hidden; }
+footer { visibility: hidden; }
+header [data-testid="stToolbar"] { visibility: hidden; }
+
+/* ──────────────────────────────────────────────────────────────────────── */
+/* Dark-theme overrides                                                     */
+/* ──────────────────────────────────────────────────────────────────────── */
+@media (prefers-color-scheme: dark) {
+    .sidebar-hint {
+        background: #1f2937;
+        color: #e5e7eb;
+        border-left-color: #5ba3e6;
+    }
+    .footer {
+        color: #9ca3af;
+        border-top-color: rgba(255, 255, 255, 0.08);
+    }
+    [data-testid="stExpander"] {
+        border-color: rgba(255, 255, 255, 0.08);
+    }
+    .kpi-card,
+    .kpi-card-green {
+        box-shadow:
+            0 1px 0 rgba(255, 255, 255, 0.10) inset,
+            0 10px 24px -12px rgba(0, 0, 0, 0.6),
+            0 4px 10px -4px rgba(0, 0, 0, 0.35);
+    }
+}
