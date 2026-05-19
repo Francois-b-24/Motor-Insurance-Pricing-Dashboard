@@ -188,8 +188,8 @@ def render(results):
             fig_dep.update_layout(template="plotly_white", height=400)
             st.plotly_chart(fig_dep, width='stretch')
 
-    except Exception as e:
-        st.warning(f"SHAP analysis requires the `shap` library. Error: {e}")
+    except (ImportError, ValueError, RuntimeError) as e:
+        st.warning(f"SHAP analysis unavailable: {e}")
 
     # --- Pros & Cons ---
     section_header("⚖️ GLM vs XGBoost — When to Use What")

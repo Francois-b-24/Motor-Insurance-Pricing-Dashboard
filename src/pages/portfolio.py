@@ -110,7 +110,6 @@ def render(df):
         st.plotly_chart(fig_exp, width='stretch')
 
     with col_right:
-        avg_freq = df["ClaimNb"].sum() / df["Exposure"].sum()
         fig_freq = go.Figure()
         fig_freq.add_trace(go.Bar(
             x=seg_data[segment_var].astype(str), y=seg_data["Frequency"],

@@ -459,7 +459,6 @@ def render(df):
        structure — reduce premiums where demand is elastic, increase where captive
     3. **Multi-Market Harmonization:** Adapt this pricing framework for deployment across
        European markets, adjusting for local regulation, competition, and loss patterns
-   
 
     #### Model Governance
     - Quarterly model performance review (A/E, PSI, Gini stability)
@@ -467,6 +466,3 @@ def render(df):
     - Document all pricing decisions for regulatory compliance (Solvency II)
     - Maintain audit trail for rate changes and their justification
     """)
-
-
-   
