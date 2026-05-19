@@ -224,34 +224,11 @@ h1 { margin-bottom: 0.25rem; }
     letter-spacing: 0.2px;
 }
 
-/* Sidebar radio — render menu items as clickable rows with hover state.
-   Streamlit emits each option as a label wrapping the native radio input
-   and a div containing the option text. */
-section[data-testid="stSidebar"] [data-testid="stRadio"] > label {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.6px;
-    text-transform: uppercase;
-    color: #6b7280;
-    margin-bottom: 6px;
-}
+/* Sidebar radio — tighten spacing only. Avoid heavy custom selectors:
+   Streamlit's internal markup for stRadio shifts between versions and
+   over-styling can hide the menu entirely. */
 section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] {
-    gap: 4px;
-}
-section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] > label {
-    width: 100%;
-    padding: 8px 12px;
-    border-radius: 8px;
-    transition: background-color 160ms ease, color 160ms ease;
-    cursor: pointer;
-}
-section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] > label:hover {
-    background: rgba(61, 123, 199, 0.08);
-}
-section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] > label:has(input:checked) {
-    background: linear-gradient(135deg, rgba(30, 58, 95, 0.12), rgba(61, 123, 199, 0.18));
-    color: #1e3a5f;
-    font-weight: 600;
+    gap: 2px;
 }
 
 /* ──────────────────────────────────────────────────────────────────────── */
@@ -296,13 +273,6 @@ header [data-testid="stToolbar"] { visibility: hidden; }
     }
     .sidebar-brand-title { color: #e5e7eb; }
     .sidebar-brand-sub   { color: #9ca3af; }
-    section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] > label:hover {
-        background: rgba(91, 163, 230, 0.12);
-    }
-    section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] > label:has(input:checked) {
-        background: linear-gradient(135deg, rgba(91, 163, 230, 0.22), rgba(61, 123, 199, 0.30));
-        color: #f3f4f6;
-    }
     .footer {
         color: #9ca3af;
         border-top-color: rgba(255, 255, 255, 0.08);
