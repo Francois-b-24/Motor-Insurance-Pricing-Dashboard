@@ -259,10 +259,22 @@ section[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] {
     border: 1px solid rgba(0, 0, 0, 0.08);
 }
 
-/* Hide Streamlit's default chrome */
+/* Hide Streamlit's default chrome — but never touch the sidebar toggle.
+   Older rules masked the whole toolbar, which on some Streamlit versions
+   also hid the "open sidebar" arrow when the sidebar was collapsed. */
 #MainMenu { visibility: hidden; }
 footer { visibility: hidden; }
-header [data-testid="stToolbar"] { visibility: hidden; }
+header [data-testid="stToolbarActions"] { visibility: hidden; }
+header [data-testid="stDeployButton"] { display: none; }
+
+/* Make sure the collapsed-sidebar control is always reachable. */
+[data-testid="stSidebarCollapsedControl"],
+[data-testid="collapsedControl"] {
+    visibility: visible !important;
+    display: flex !important;
+    opacity: 1 !important;
+    z-index: 999999 !important;
+}
 
 /* ──────────────────────────────────────────────────────────────────────── */
 /* Dark-theme overrides                                                     */
