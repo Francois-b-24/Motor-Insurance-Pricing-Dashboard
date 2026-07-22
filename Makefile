@@ -1,12 +1,21 @@
-.PHONY: install snapshot train run test lint format type security docker-build docker-run clean
+.PHONY: install lock export snapshot train run test lint format type security docker-build docker-run clean
 
 PYTHON ?= .venv/bin/python
 PIP    ?= .venv/bin/pip
 
+# uv sync recreates .venv from uv.lock (deps + the editable project package),
+# so `import insuranalytics` resolves without a separate install step.
 install:
-	uv venv --python 3.11
-	uv pip install -r requirements.txt
-	uv pip install -e ".[dev]"
+	uv sync --extra dev
+
+# Re-resolve the dependency graph and refresh uv.lock after editing pyproject.
+lock:
+	uv lock
+
+# Regenerate the pinned runtime requirements.txt from the lock (Streamlit Cloud
+# / Docker consume this; the source of truth stays pyproject.toml + uv.lock).
+export:
+	uv export --no-dev --no-emit-project --format requirements-txt --no-hashes -o requirements.txt
 
 snapshot:
 	$(PYTHON) scripts/snapshot_data.py
