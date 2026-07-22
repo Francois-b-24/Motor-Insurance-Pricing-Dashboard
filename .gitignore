@@ -35,6 +35,10 @@ artifacts/*.joblib
 artifacts/*.pkl
 artifacts/manifest.json
 
+# MLflow local tracking store (runs are reproducible from the training script)
+mlruns/
+mlartifacts/
+
 # Tooling
 .coverage
 coverage.xml

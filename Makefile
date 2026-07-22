@@ -1,4 +1,4 @@
-.PHONY: install lock export snapshot train run test lint format type security docker-build docker-run clean
+.PHONY: install lock export snapshot train compare-runs mlflow-ui run test lint format type security docker-build docker-run clean
 
 PYTHON ?= .venv/bin/python
 PIP    ?= .venv/bin/pip
@@ -22,6 +22,14 @@ snapshot:
 
 train:
 	$(PYTHON) scripts/train_and_persist.py
+
+# Compare logged MLflow pricing runs in the terminal.
+compare-runs:
+	$(PYTHON) scripts/compare_runs.py
+
+# Launch the MLflow UI against the local tracking store (http://localhost:5000).
+mlflow-ui:
+	$(PYTHON) -m mlflow ui --backend-store-uri mlruns
 
 run:
 	$(PYTHON) -m streamlit run app/streamlit_app.py

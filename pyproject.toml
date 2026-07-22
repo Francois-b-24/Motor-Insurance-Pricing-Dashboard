@@ -93,6 +93,10 @@ omit = [
     "src/insuranalytics/pages/*",
     "src/insuranalytics/components.py",
     "src/insuranalytics/config.py",
+    # MLflow logging glue — talks to an external tracking server; its pure
+    # helpers are unit-tested (tests/test_tracking.py), the logging path is
+    # integration-tested via scripts/train_and_persist.py.
+    "src/insuranalytics/tracking.py",
 ]
 
 [tool.coverage.report]
