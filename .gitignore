@@ -23,9 +23,14 @@ Thumbs.db
 # Streamlit
 .streamlit/secrets.toml
 
-# Local data snapshots and trained artifacts
+# Data is versioned by DVC: the .parquet payloads stay out of Git (only the
+# small *.dvc pointer files are committed), and .dvc-storage/ is the local DVC
+# remote (a content-addressed cache, not source).
 data/raw/*.parquet
 data/raw/*.csv
+/.dvc-storage/
+
+# Trained artifacts
 artifacts/*.joblib
 artifacts/*.pkl
 artifacts/manifest.json
