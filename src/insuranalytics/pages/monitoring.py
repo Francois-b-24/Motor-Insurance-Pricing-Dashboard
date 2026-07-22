@@ -48,47 +48,70 @@ def render(df, results):
     months = pd.date_range("2024-01-01", periods=12, freq="MS")
     month_assign = rng.integers(0, 12, size=n_test)
 
-    mon_df = pd.DataFrame({
-        "month": [months[i] for i in month_assign],
-        "y_true": results["y_test"],
-        "glm_pred": results["glm_pred_test"],
-        "xgb_pred": results["xgb_pred_test"],
-        "w": results["w_test"],
-    })
+    mon_df = pd.DataFrame(
+        {
+            "month": [months[i] for i in month_assign],
+            "y_true": results["y_test"],
+            "glm_pred": results["glm_pred_test"],
+            "xgb_pred": results["xgb_pred_test"],
+            "w": results["w_test"],
+        }
+    )
 
     # --- A/E ---
     section_header("📋 Actual vs Expected (A/E Ratio)")
 
-    ae_monthly = mon_df.groupby("month")[["y_true", "glm_pred", "xgb_pred", "w"]].apply(
-        lambda g: pd.Series({
-            "actual": np.average(g["y_true"], weights=g["w"]),
-            "glm_expected": np.average(g["glm_pred"], weights=g["w"]),
-            "xgb_expected": np.average(g["xgb_pred"], weights=g["w"]),
-        })
-    ).reset_index()
+    ae_monthly = (
+        mon_df.groupby("month")[["y_true", "glm_pred", "xgb_pred", "w"]]
+        .apply(
+            lambda g: pd.Series(
+                {
+                    "actual": np.average(g["y_true"], weights=g["w"]),
+                    "glm_expected": np.average(g["glm_pred"], weights=g["w"]),
+                    "xgb_expected": np.average(g["xgb_pred"], weights=g["w"]),
+                }
+            )
+        )
+        .reset_index()
+    )
     ae_monthly["AE_GLM"] = ae_monthly["actual"] / ae_monthly["glm_expected"]
     ae_monthly["AE_XGB"] = ae_monthly["actual"] / ae_monthly["xgb_expected"]
 
     fig_ae = go.Figure()
-    fig_ae.add_trace(go.Scatter(
-        x=ae_monthly["month"], y=ae_monthly["AE_GLM"],
-        mode="lines+markers", name="GLM A/E",
-        line=dict(color=COLORS["accent"], width=2.5),
-    ))
-    fig_ae.add_trace(go.Scatter(
-        x=ae_monthly["month"], y=ae_monthly["AE_XGB"],
-        mode="lines+markers", name="XGBoost A/E",
-        line=dict(color=COLORS["warning"], width=2.5),
-    ))
-    fig_ae.add_hrect(y0=0.95, y1=1.05, fillcolor="green", opacity=0.1,
-                      annotation_text="Acceptable range (\u00b15%)")
+    fig_ae.add_trace(
+        go.Scatter(
+            x=ae_monthly["month"],
+            y=ae_monthly["AE_GLM"],
+            mode="lines+markers",
+            name="GLM A/E",
+            line=dict(color=COLORS["accent"], width=2.5),
+        )
+    )
+    fig_ae.add_trace(
+        go.Scatter(
+            x=ae_monthly["month"],
+            y=ae_monthly["AE_XGB"],
+            mode="lines+markers",
+            name="XGBoost A/E",
+            line=dict(color=COLORS["warning"], width=2.5),
+        )
+    )
+    fig_ae.add_hrect(
+        y0=0.95,
+        y1=1.05,
+        fillcolor="green",
+        opacity=0.1,
+        annotation_text="Acceptable range (\u00b15%)",
+    )
     fig_ae.add_hline(y=1.0, line_dash="dash", line_color="gray")
     fig_ae.update_layout(
-        title="Monthly A/E Ratio", xaxis_title="Month",
+        title="Monthly A/E Ratio",
+        xaxis_title="Month",
         yaxis_title="Actual / Expected",
-        template="plotly_white", height=420,
+        template="plotly_white",
+        height=420,
     )
-    st.plotly_chart(fig_ae, width='stretch')
+    st.plotly_chart(fig_ae, width="stretch")
 
     # --- PSI ---
     section_header("📊 Population Stability Index (PSI)")
@@ -128,31 +151,38 @@ def render(df, results):
     col_res1, col_res2 = st.columns(2)
     with col_res1:
         fig_rh = px.histogram(
-            x=residuals, nbins=80,
+            x=residuals,
+            nbins=80,
             title=f"{resid_model} — Residual Distribution",
             color_discrete_sequence=[COLORS["secondary"]],
         )
         fig_rh.add_vline(x=0, line_dash="dash", line_color="red")
         fig_rh.update_layout(
-            template="plotly_white", height=380,
-            xaxis_title="Residual", yaxis_title="Count",
+            template="plotly_white",
+            height=380,
+            xaxis_title="Residual",
+            yaxis_title="Count",
         )
-        st.plotly_chart(fig_rh, width='stretch')
+        st.plotly_chart(fig_rh, width="stretch")
 
     with col_res2:
         rng_res = np.random.default_rng(123)
         sample_idx = rng_res.choice(len(pred), size=min(3000, len(pred)), replace=False)
         fig_rs = px.scatter(
-            x=pred[sample_idx], y=residuals[sample_idx], opacity=0.3,
+            x=pred[sample_idx],
+            y=residuals[sample_idx],
+            opacity=0.3,
             title=f"{resid_model} — Residuals vs Predicted",
             color_discrete_sequence=[COLORS["primary"]],
         )
         fig_rs.add_hline(y=0, line_dash="dash", line_color="red")
         fig_rs.update_layout(
-            template="plotly_white", height=380,
-            xaxis_title="Predicted Value", yaxis_title="Residual",
+            template="plotly_white",
+            height=380,
+            xaxis_title="Predicted Value",
+            yaxis_title="Residual",
         )
-        st.plotly_chart(fig_rs, width='stretch')
+        st.plotly_chart(fig_rs, width="stretch")
 
     # --- Segment A/E ---
     section_header("🎯 Segment-Level A/E Monitoring")
@@ -172,45 +202,59 @@ def render(df, results):
         rng_seg = np.random.default_rng(7)
         seg_values = rng_seg.choice(df[seg_var_mon].dropna().unique(), size=len(results["y_test"]))
 
-    seg_ae_df = pd.DataFrame({
-        "segment": seg_values, "y_true": results["y_test"],
-        "glm_pred": results["glm_pred_test"], "w": results["w_test"],
-    })
+    seg_ae_df = pd.DataFrame(
+        {
+            "segment": seg_values,
+            "y_true": results["y_test"],
+            "glm_pred": results["glm_pred_test"],
+            "w": results["w_test"],
+        }
+    )
 
-    seg_ae = seg_ae_df.groupby("segment", observed=True)[["y_true", "glm_pred", "w"]].apply(
-        lambda g: pd.Series({
-            "actual_freq": np.average(g["y_true"], weights=g["w"]),
-            "predicted_freq": np.average(g["glm_pred"], weights=g["w"]),
-        })
-    ).reset_index()
+    seg_ae = (
+        seg_ae_df.groupby("segment", observed=True)[["y_true", "glm_pred", "w"]]
+        .apply(
+            lambda g: pd.Series(
+                {
+                    "actual_freq": np.average(g["y_true"], weights=g["w"]),
+                    "predicted_freq": np.average(g["glm_pred"], weights=g["w"]),
+                }
+            )
+        )
+        .reset_index()
+    )
     seg_ae["AE_ratio"] = seg_ae["actual_freq"] / seg_ae["predicted_freq"]
 
     fig_sae = go.Figure()
-    fig_sae.add_trace(go.Bar(
-        x=seg_ae["segment"].astype(str), y=seg_ae["AE_ratio"],
-        marker_color=[
-            COLORS["accent"] if abs(ae - 1) > 0.05 else COLORS["success"]
-            for ae in seg_ae["AE_ratio"]
-        ],
-        text=seg_ae["AE_ratio"].round(3), textposition="outside",
-    ))
+    fig_sae.add_trace(
+        go.Bar(
+            x=seg_ae["segment"].astype(str),
+            y=seg_ae["AE_ratio"],
+            marker_color=[
+                COLORS["accent"] if abs(ae - 1) > 0.05 else COLORS["success"]
+                for ae in seg_ae["AE_ratio"]
+            ],
+            text=seg_ae["AE_ratio"].round(3),
+            textposition="outside",
+        )
+    )
     fig_sae.add_hrect(y0=0.95, y1=1.05, fillcolor="green", opacity=0.1)
     fig_sae.add_hline(y=1.0, line_dash="dash", line_color="gray")
     fig_sae.update_layout(
         title=f"A/E Ratio by {SEGMENT_LABELS.get(seg_var_mon, seg_var_mon)}",
-        template="plotly_white", height=400,
+        template="plotly_white",
+        height=400,
         xaxis=dict(tickangle=-45),
         xaxis_title=SEGMENT_LABELS.get(seg_var_mon, seg_var_mon),
         yaxis_title="A/E Ratio",
     )
-    st.plotly_chart(fig_sae, width='stretch')
+    st.plotly_chart(fig_sae, width="stretch")
 
     # --- Summary ---
     section_header("📝 Monitoring Summary & Recommendations")
 
-    overall_ae = (
-        np.average(results["y_test"], weights=results["w_test"])
-        / np.average(results["glm_pred_test"], weights=results["w_test"])
+    overall_ae = np.average(results["y_test"], weights=results["w_test"]) / np.average(
+        results["glm_pred_test"], weights=results["w_test"]
     )
 
     st.markdown(f"""

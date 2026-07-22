@@ -52,9 +52,15 @@ def _load_openml_frame(dataset_id: int) -> pd.DataFrame:
 def _load_frame(parquet_path: Path, dataset_id: int) -> pd.DataFrame:
     """Read a parquet snapshot if present, otherwise fetch from OpenML."""
     if parquet_path.exists():
-        logger.info("Loading %s from local snapshot (sha256=%s)", parquet_path.name, _sha256(parquet_path)[:12])
+        logger.info(
+            "Loading %s from local snapshot (sha256=%s)",
+            parquet_path.name,
+            _sha256(parquet_path)[:12],
+        )
         return pd.read_parquet(parquet_path)
-    logger.warning("Snapshot %s missing — falling back to OpenML (slow, network required)", parquet_path)
+    logger.warning(
+        "Snapshot %s missing — falling back to OpenML (slow, network required)", parquet_path
+    )
     return _load_openml_frame(dataset_id)
 
 
@@ -80,14 +86,26 @@ def load_data() -> pd.DataFrame:
     df_sev["IDpol"] = pd.to_numeric(df_sev["IDpol"], errors="coerce")
     df_sev["ClaimAmount"] = pd.to_numeric(df_sev["ClaimAmount"], errors="coerce")
 
-    sev_agg = df_sev.groupby("IDpol").agg(
-        TotalClaimAmount=("ClaimAmount", "sum"),
-        AvgClaimAmount=("ClaimAmount", "mean"),
-        NbClaims_sev=("ClaimAmount", "count"),
-    ).reset_index()
+    sev_agg = (
+        df_sev.groupby("IDpol")
+        .agg(
+            TotalClaimAmount=("ClaimAmount", "sum"),
+            AvgClaimAmount=("ClaimAmount", "mean"),
+            NbClaims_sev=("ClaimAmount", "count"),
+        )
+        .reset_index()
+    )
 
-    numeric_cols = ["IDpol", "Exposure", "ClaimNb", "VehPower", "VehAge",
-                    "DrivAge", "BonusMalus", "Density"]
+    numeric_cols = [
+        "IDpol",
+        "Exposure",
+        "ClaimNb",
+        "VehPower",
+        "VehAge",
+        "DrivAge",
+        "BonusMalus",
+        "Density",
+    ]
     for col in numeric_cols:
         if col in df.columns:
             df[col] = pd.to_numeric(df[col], errors="coerce")
@@ -113,8 +131,7 @@ def load_data() -> pd.DataFrame:
         sev_threshold = df.loc[non_zero_mask, "TotalClaimAmount"].quantile(0.995)
         df["TotalClaimAmount"] = df["TotalClaimAmount"].clip(upper=sev_threshold)
         df.loc[df["ClaimNb"] > 0, "AvgClaimAmount"] = (
-            df.loc[df["ClaimNb"] > 0, "TotalClaimAmount"]
-            / df.loc[df["ClaimNb"] > 0, "ClaimNb"]
+            df.loc[df["ClaimNb"] > 0, "TotalClaimAmount"] / df.loc[df["ClaimNb"] > 0, "ClaimNb"]
         )
 
     # -------------------------------------------------------------------
@@ -122,11 +139,7 @@ def load_data() -> pd.DataFrame:
     # -------------------------------------------------------------------
     df["Frequency"] = df["ClaimNb"] / df["Exposure"]
     df["PurePremium"] = df["TotalClaimAmount"] / df["Exposure"]
-    df["Severity"] = np.where(
-        df["ClaimNb"] > 0,
-        df["TotalClaimAmount"] / df["ClaimNb"],
-        0
-    )
+    df["Severity"] = np.where(df["ClaimNb"] > 0, df["TotalClaimAmount"] / df["ClaimNb"], 0)
 
     # Binned driver age
     bins_age = [17, 25, 35, 45, 55, 65, 100]
@@ -157,8 +170,15 @@ def load_data() -> pd.DataFrame:
 
 
 FEATURES: Final[list[str]] = [
-    "VehPower", "VehAge", "DrivAge", "BonusMalus", "LogDensity",
-    "Area", "VehGas", "VehBrand", "Region",
+    "VehPower",
+    "VehAge",
+    "DrivAge",
+    "BonusMalus",
+    "LogDensity",
+    "Area",
+    "VehGas",
+    "VehBrand",
+    "Region",
 ]
 CAT_COLS: Final[list[str]] = ["Area", "VehGas", "VehBrand", "Region"]
 
@@ -206,10 +226,18 @@ def get_modeling_data(df: pd.DataFrame, max_rows: int = 100_000):
         bins, segment-level monitoring).
     """
     bin_cols = ["DrivAge_bin", "VehAge_bin", "VehPower_bin", "BonusMalus_bin"]
-    cols_needed = FEATURES + [
-        "ClaimNb", "Exposure", "Frequency",
-        "TotalClaimAmount", "Severity", "PurePremium",
-    ] + [c for c in bin_cols if c in df.columns]
+    cols_needed = (
+        FEATURES
+        + [
+            "ClaimNb",
+            "Exposure",
+            "Frequency",
+            "TotalClaimAmount",
+            "Severity",
+            "PurePremium",
+        ]
+        + [c for c in bin_cols if c in df.columns]
+    )
     df_model = df[cols_needed].dropna(subset=FEATURES).copy()
 
     rng_seed = 42
@@ -220,15 +248,16 @@ def get_modeling_data(df: pd.DataFrame, max_rows: int = 100_000):
         n_sample_no_claims = max_rows - n_claims
         if 0 < n_sample_no_claims < n_no_claims:
             idx_claims = df_model[has_claim].index
-            idx_no_claims = df_model[~has_claim].sample(
-                n=n_sample_no_claims, random_state=rng_seed
-            ).index
+            idx_no_claims = (
+                df_model[~has_claim].sample(n=n_sample_no_claims, random_state=rng_seed).index
+            )
             df_model = df_model.loc[idx_claims.union(idx_no_claims)].copy()
         else:
             df_model = df_model.sample(n=max_rows, random_state=rng_seed).copy()
         logger.info(
             "Sub-sampled modeling data to %d rows (all %d claims retained)",
-            len(df_model), n_claims,
+            len(df_model),
+            n_claims,
         )
 
     X_glm = _encode(df_model, drop_first=True)

@@ -36,9 +36,13 @@ def patched_artifacts(tmp_path, monkeypatch):
 def _make_inputs():
     X_glm = pd.DataFrame({"a": [0.0], "b": [0.0]})
     X_xgb = pd.DataFrame({"a": [0.0], "b": [0.0], "c": [0.0]})
-    df_model = pd.DataFrame({
-        "Severity": [0.0], "TotalClaimAmount": [0.0], "PurePremium": [0.0],
-    })
+    df_model = pd.DataFrame(
+        {
+            "Severity": [0.0],
+            "TotalClaimAmount": [0.0],
+            "PurePremium": [0.0],
+        }
+    )
     return X_glm, X_xgb, [0.0], [1.0], [0], df_model
 
 

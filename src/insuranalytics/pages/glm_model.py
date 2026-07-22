@@ -51,13 +51,15 @@ def render(df, results):
     A relativity > 1 means **higher risk**; < 1 means **lower risk** than the reference level.
     """)
 
-    coef_df = pd.DataFrame({
-        "Variable": glm.params.index,
-        "Coefficient": glm.params.values,
-        "Std Error": glm.bse.values,
-        "P-value": glm.pvalues.values,
-        "Relativity": np.exp(glm.params.values),
-    })
+    coef_df = pd.DataFrame(
+        {
+            "Variable": glm.params.index,
+            "Coefficient": glm.params.values,
+            "Std Error": glm.bse.values,
+            "P-value": glm.pvalues.values,
+            "Relativity": np.exp(glm.params.values),
+        }
+    )
     coef_df["Significant"] = coef_df["P-value"] < 0.05
 
     key_vars = ["VehPower", "VehAge", "DrivAge", "BonusMalus", "LogDensity"]
@@ -65,53 +67,67 @@ def render(df, results):
 
     if not key_coef.empty:
         fig_rel = go.Figure()
-        colors = [
-            COLORS["accent"] if r > 1 else COLORS["success"]
-            for r in key_coef["Relativity"]
-        ]
-        fig_rel.add_trace(go.Bar(
-            x=key_coef["Variable"], y=key_coef["Relativity"],
-            marker_color=colors, text=key_coef["Relativity"].round(4),
-            textposition="outside",
-        ))
-        fig_rel.add_hline(y=1, line_dash="dash", line_color="gray",
-                          annotation_text="Reference = 1.0")
+        colors = [COLORS["accent"] if r > 1 else COLORS["success"] for r in key_coef["Relativity"]]
+        fig_rel.add_trace(
+            go.Bar(
+                x=key_coef["Variable"],
+                y=key_coef["Relativity"],
+                marker_color=colors,
+                text=key_coef["Relativity"].round(4),
+                textposition="outside",
+            )
+        )
+        fig_rel.add_hline(
+            y=1, line_dash="dash", line_color="gray", annotation_text="Reference = 1.0"
+        )
         fig_rel.update_layout(
             title="Relativities — Key Continuous Variables",
             yaxis_title="Relativity (exp(\u03b2))",
-            template="plotly_white", height=400,
+            template="plotly_white",
+            height=400,
         )
-        st.plotly_chart(fig_rel, width='stretch')
+        st.plotly_chart(fig_rel, width="stretch")
 
     # Area relativities
     area_coefs = coef_df[coef_df["Variable"].str.startswith("Area_")].copy()
     if not area_coefs.empty:
         area_coefs["Area"] = area_coefs["Variable"].str.replace("Area_", "")
-        ref_row = pd.DataFrame({
-            "Variable": ["Area_A (ref)"], "Area": ["A (ref)"],
-            "Relativity": [1.0], "Coefficient": [0.0],
-            "Std Error": [0.0], "P-value": [0.0], "Significant": [True],
-        })
+        ref_row = pd.DataFrame(
+            {
+                "Variable": ["Area_A (ref)"],
+                "Area": ["A (ref)"],
+                "Relativity": [1.0],
+                "Coefficient": [0.0],
+                "Std Error": [0.0],
+                "P-value": [0.0],
+                "Significant": [True],
+            }
+        )
         area_coefs = pd.concat([ref_row, area_coefs], ignore_index=True)
 
         fig_area = px.bar(
-            area_coefs, x="Area", y="Relativity",
-            color="Relativity", color_continuous_scale="RdYlGn_r",
+            area_coefs,
+            x="Area",
+            y="Relativity",
+            color="Relativity",
+            color_continuous_scale="RdYlGn_r",
             title="Area Relativities (A = reference)",
         )
         fig_area.add_hline(y=1, line_dash="dash", line_color="gray")
         fig_area.update_layout(template="plotly_white", height=350)
-        st.plotly_chart(fig_area, width='stretch')
+        st.plotly_chart(fig_area, width="stretch")
 
     with st.expander("📄 View Full GLM Frequency Coefficient Table"):
-        display_df = coef_df[["Variable", "Coefficient", "Std Error", "P-value",
-                               "Relativity", "Significant"]].copy()
+        display_df = coef_df[
+            ["Variable", "Coefficient", "Std Error", "P-value", "Relativity", "Significant"]
+        ].copy()
         display_df["Coefficient"] = display_df["Coefficient"].round(5)
         display_df["Std Error"] = display_df["Std Error"].round(5)
         display_df["P-value"] = display_df["P-value"].apply(
-            lambda x: f"{x:.2e}" if x < 0.001 else f"{x:.4f}")
+            lambda x: f"{x:.2e}" if x < 0.001 else f"{x:.4f}"
+        )
         display_df["Relativity"] = display_df["Relativity"].round(4)
-        st.dataframe(display_df, width='stretch', hide_index=True)
+        st.dataframe(display_df, width="stretch", hide_index=True)
 
     # --- Severity Model ---
     section_header("📐 Severity Model — Gamma GLM")
@@ -123,50 +139,64 @@ def render(df, results):
         This is the standard actuarial approach: model severity separately from frequency, then multiply.
         """)
 
-        sev_coef_df = pd.DataFrame({
-            "Variable": glm_sev.params.index,
-            "Coefficient": glm_sev.params.values,
-            "Relativity": np.exp(glm_sev.params.values),
-            "P-value": glm_sev.pvalues.values,
-        })
+        sev_coef_df = pd.DataFrame(
+            {
+                "Variable": glm_sev.params.index,
+                "Coefficient": glm_sev.params.values,
+                "Relativity": np.exp(glm_sev.params.values),
+                "P-value": glm_sev.pvalues.values,
+            }
+        )
 
-        key_sev = sev_coef_df[sev_coef_df["Variable"].isin(
-            ["VehPower", "VehAge", "DrivAge", "BonusMalus", "LogDensity"]
-        )].copy()
+        key_sev = sev_coef_df[
+            sev_coef_df["Variable"].isin(
+                ["VehPower", "VehAge", "DrivAge", "BonusMalus", "LogDensity"]
+            )
+        ].copy()
 
         if not key_sev.empty:
             fig_sev_rel = go.Figure()
             colors_sev = [
-                COLORS["accent"] if r > 1 else COLORS["success"]
-                for r in key_sev["Relativity"]
+                COLORS["accent"] if r > 1 else COLORS["success"] for r in key_sev["Relativity"]
             ]
-            fig_sev_rel.add_trace(go.Bar(
-                x=key_sev["Variable"], y=key_sev["Relativity"],
-                marker_color=colors_sev,
-                text=key_sev["Relativity"].round(4), textposition="outside",
-            ))
-            fig_sev_rel.add_hline(y=1, line_dash="dash", line_color="gray",
-                                   annotation_text="Reference = 1.0")
+            fig_sev_rel.add_trace(
+                go.Bar(
+                    x=key_sev["Variable"],
+                    y=key_sev["Relativity"],
+                    marker_color=colors_sev,
+                    text=key_sev["Relativity"].round(4),
+                    textposition="outside",
+                )
+            )
+            fig_sev_rel.add_hline(
+                y=1, line_dash="dash", line_color="gray", annotation_text="Reference = 1.0"
+            )
             fig_sev_rel.update_layout(
                 title="Severity Relativities — Key Variables",
                 yaxis_title="Relativity (exp(\u03b2))",
-                template="plotly_white", height=400,
+                template="plotly_white",
+                height=400,
             )
-            st.plotly_chart(fig_sev_rel, width='stretch')
+            st.plotly_chart(fig_sev_rel, width="stretch")
 
         with st.expander("📄 View Full Severity GLM Coefficient Table"):
             sev_display = sev_coef_df.copy()
             sev_display["Coefficient"] = sev_display["Coefficient"].round(5)
             sev_display["Relativity"] = sev_display["Relativity"].round(4)
             sev_display["P-value"] = sev_display["P-value"].apply(
-                lambda x: f"{x:.2e}" if x < 0.001 else f"{x:.4f}")
-            st.dataframe(sev_display, width='stretch', hide_index=True)
+                lambda x: f"{x:.2e}" if x < 0.001 else f"{x:.4f}"
+            )
+            st.dataframe(sev_display, width="stretch", hide_index=True)
     else:
-        st.info("Severity model could not be fitted (insufficient claims data). Using portfolio average severity.")
+        st.info(
+            "Severity model could not be fitted (insufficient claims data). Using portfolio average severity."
+        )
 
     # --- Premium Simulator ---
     section_header("🧮 Premium Simulator")
-    st.markdown("*Simulate the predicted frequency and pure premium for a given driver/vehicle profile.*")
+    st.markdown(
+        "*Simulate the predicted frequency and pure premium for a given driver/vehicle profile.*"
+    )
 
     sim_col1, sim_col2, sim_col3 = st.columns(3)
     with sim_col1:
@@ -237,9 +267,13 @@ def render(df, results):
 
     relativity_to_avg = sim_freq / avg_freq
     if relativity_to_avg > 1.2:
-        st.warning(f"⚠️ This profile is **{(relativity_to_avg-1)*100:.0f}% above** portfolio average — high-risk segment.")
+        st.warning(
+            f"⚠️ This profile is **{(relativity_to_avg-1)*100:.0f}% above** portfolio average — high-risk segment."
+        )
     elif relativity_to_avg < 0.8:
-        st.success(f"✅ This profile is **{(1-relativity_to_avg)*100:.0f}% below** portfolio average — low-risk segment.")
+        st.success(
+            f"✅ This profile is **{(1-relativity_to_avg)*100:.0f}% below** portfolio average — low-risk segment."
+        )
     else:
         st.info("ℹ️ This profile is within **±20%** of portfolio average — standard risk.")
 
@@ -264,7 +298,7 @@ def render(df, results):
             st.metric("BIC", f"{diagnostics.get('bic', 0):.2f}")
             st.caption("Lower is better")
         with diag_col4:
-            dispersion = diagnostics.get('dispersion_ratio', 1.0)
+            dispersion = diagnostics.get("dispersion_ratio", 1.0)
             st.metric("Dispersion Ratio", f"{dispersion:.3f}")
             if dispersion > 1.5:
                 st.caption("⚠️ Overdispersed (consider Negative Binomial)")
@@ -273,25 +307,55 @@ def render(df, results):
 
         # Test results
         st.markdown("#### Test Results")
-        test_results = pd.DataFrame({
-            "Test": ["Likelihood Ratio Test", "Pearson Chi-square", "Dean's Overdispersion Test"],
-            "Statistic": [
-                f"{diagnostics.get('lr_statistic', 0):.2f}",
-                f"{diagnostics.get('pearson_chi2', 0):.2f}",
-                f"{diagnostics.get('dean_statistic', 0):.4f}",
-            ],
-            "P-value": [
-                f"{diagnostics.get('lr_pvalue', 1):.2e}" if diagnostics.get('lr_pvalue', 1) < 0.001 else f"{diagnostics.get('lr_pvalue', 1):.4f}",
-                f"{diagnostics.get('pearson_chi2_pvalue', 1):.2e}" if diagnostics.get('pearson_chi2_pvalue', 1) < 0.001 else f"{diagnostics.get('pearson_chi2_pvalue', 1):.4f}",
-                f"{diagnostics.get('dean_pvalue', 1):.2e}" if diagnostics.get('dean_pvalue', 1) < 0.001 else f"{diagnostics.get('dean_pvalue', 1):.4f}",
-            ],
-            "Interpretation": [
-                "✅ Model significantly better than null" if diagnostics.get('lr_pvalue', 1) < 0.05 else "❌ Model not significantly better",
-                "✅ Good fit" if 0.05 < diagnostics.get('pearson_chi2_pvalue', 1) < 0.95 else "⚠️ Check model fit",
-                "✅ No overdispersion" if diagnostics.get('dean_pvalue', 1) > 0.05 else "⚠️ Overdispersion detected",
-            ],
-        })
-        st.dataframe(test_results, width='stretch', hide_index=True)
+        test_results = pd.DataFrame(
+            {
+                "Test": [
+                    "Likelihood Ratio Test",
+                    "Pearson Chi-square",
+                    "Dean's Overdispersion Test",
+                ],
+                "Statistic": [
+                    f"{diagnostics.get('lr_statistic', 0):.2f}",
+                    f"{diagnostics.get('pearson_chi2', 0):.2f}",
+                    f"{diagnostics.get('dean_statistic', 0):.4f}",
+                ],
+                "P-value": [
+                    (
+                        f"{diagnostics.get('lr_pvalue', 1):.2e}"
+                        if diagnostics.get("lr_pvalue", 1) < 0.001
+                        else f"{diagnostics.get('lr_pvalue', 1):.4f}"
+                    ),
+                    (
+                        f"{diagnostics.get('pearson_chi2_pvalue', 1):.2e}"
+                        if diagnostics.get("pearson_chi2_pvalue", 1) < 0.001
+                        else f"{diagnostics.get('pearson_chi2_pvalue', 1):.4f}"
+                    ),
+                    (
+                        f"{diagnostics.get('dean_pvalue', 1):.2e}"
+                        if diagnostics.get("dean_pvalue", 1) < 0.001
+                        else f"{diagnostics.get('dean_pvalue', 1):.4f}"
+                    ),
+                ],
+                "Interpretation": [
+                    (
+                        "✅ Model significantly better than null"
+                        if diagnostics.get("lr_pvalue", 1) < 0.05
+                        else "❌ Model not significantly better"
+                    ),
+                    (
+                        "✅ Good fit"
+                        if 0.05 < diagnostics.get("pearson_chi2_pvalue", 1) < 0.95
+                        else "⚠️ Check model fit"
+                    ),
+                    (
+                        "✅ No overdispersion"
+                        if diagnostics.get("dean_pvalue", 1) > 0.05
+                        else "⚠️ Overdispersion detected"
+                    ),
+                ],
+            }
+        )
+        st.dataframe(test_results, width="stretch", hide_index=True)
 
         # Residual plots
         st.markdown("#### Residual Analysis")
@@ -300,34 +364,40 @@ def render(df, results):
         # Residual arrays are already capped at 10 000 by ``compute_glm_diagnostics``,
         # no need to re-sample here.
         with res_col1:
-            pearson_res = diagnostics.get('pearson_residuals', np.array([]))
+            pearson_res = diagnostics.get("pearson_residuals", np.array([]))
             if len(pearson_res) > 0:
                 fig_pearson = px.histogram(
-                    x=pearson_res, nbins=50,
+                    x=pearson_res,
+                    nbins=50,
                     title="Pearson Residuals Distribution",
                     color_discrete_sequence=[COLORS["secondary"]],
                 )
                 fig_pearson.add_vline(x=0, line_dash="dash", line_color="red")
                 fig_pearson.update_layout(
-                    template="plotly_white", height=350,
-                    xaxis_title="Pearson Residual", yaxis_title="Frequency",
+                    template="plotly_white",
+                    height=350,
+                    xaxis_title="Pearson Residual",
+                    yaxis_title="Frequency",
                 )
-                st.plotly_chart(fig_pearson, width='stretch')
+                st.plotly_chart(fig_pearson, width="stretch")
 
         with res_col2:
-            deviance_res = diagnostics.get('deviance_residuals', np.array([]))
+            deviance_res = diagnostics.get("deviance_residuals", np.array([]))
             if len(deviance_res) > 0:
                 fig_dev = px.histogram(
-                    x=deviance_res, nbins=50,
+                    x=deviance_res,
+                    nbins=50,
                     title="Deviance Residuals Distribution",
                     color_discrete_sequence=[COLORS["accent"]],
                 )
                 fig_dev.add_vline(x=0, line_dash="dash", line_color="red")
                 fig_dev.update_layout(
-                    template="plotly_white", height=350,
-                    xaxis_title="Deviance Residual", yaxis_title="Frequency",
+                    template="plotly_white",
+                    height=350,
+                    xaxis_title="Deviance Residual",
+                    yaxis_title="Frequency",
                 )
-                st.plotly_chart(fig_dev, width='stretch')
+                st.plotly_chart(fig_dev, width="stretch")
 
     # --- Pricing Table Export ---
     section_header("📋 Pricing Table Generator")
@@ -354,31 +424,41 @@ def render(df, results):
         key="pricing_seg",
     )
 
-    seg_pricing = df.groupby(pricing_segment, observed=True).agg(
-        Exposure=("Exposure", "sum"),
-        TotalAmount=("TotalClaimAmount", "sum"),
-        Policies=("ClaimNb", "count"),
-    ).reset_index()
+    seg_pricing = (
+        df.groupby(pricing_segment, observed=True)
+        .agg(
+            Exposure=("Exposure", "sum"),
+            TotalAmount=("TotalClaimAmount", "sum"),
+            Policies=("ClaimNb", "count"),
+        )
+        .reset_index()
+    )
     seg_pricing["PurePremium"] = seg_pricing["TotalAmount"] / seg_pricing["Exposure"]
     seg_pricing["CommercialPremium"] = seg_pricing["PurePremium"] * total_loading
     seg_pricing["Relativity"] = seg_pricing["PurePremium"] / seg_pricing["PurePremium"].mean()
 
-    pricing_display = seg_pricing[[pricing_segment, "Policies", "Exposure", "PurePremium",
-                                    "CommercialPremium", "Relativity"]].copy()
+    pricing_display = seg_pricing[
+        [pricing_segment, "Policies", "Exposure", "PurePremium", "CommercialPremium", "Relativity"]
+    ].copy()
     pricing_display.columns = [
         SEGMENT_LABELS.get(pricing_segment, pricing_segment),
-        "Policies", "Exposure (PY)", "Pure Premium (\u20ac)",
-        "Commercial Premium (\u20ac)", "Relativity",
+        "Policies",
+        "Exposure (PY)",
+        "Pure Premium (\u20ac)",
+        "Commercial Premium (\u20ac)",
+        "Relativity",
     ]
     pricing_display["Pure Premium (\u20ac)"] = pricing_display["Pure Premium (\u20ac)"].apply(
-        lambda x: fmt_number(x, prefix="\u20ac", decimals=2))
-    pricing_display["Commercial Premium (\u20ac)"] = pricing_display["Commercial Premium (\u20ac)"].apply(
-        lambda x: fmt_number(x, prefix="\u20ac", decimals=2))
+        lambda x: fmt_number(x, prefix="\u20ac", decimals=2)
+    )
+    pricing_display["Commercial Premium (\u20ac)"] = pricing_display[
+        "Commercial Premium (\u20ac)"
+    ].apply(lambda x: fmt_number(x, prefix="\u20ac", decimals=2))
     pricing_display["Relativity"] = pricing_display["Relativity"].round(3)
 
-    st.dataframe(pricing_display, width='stretch', hide_index=True)
+    st.dataframe(pricing_display, width="stretch", hide_index=True)
 
-    csv_data = seg_pricing.to_csv(index=False).encode('utf-8')
+    csv_data = seg_pricing.to_csv(index=False).encode("utf-8")
     st.download_button(
         label="📥 Download Pricing Table (CSV)",
         data=csv_data,
@@ -386,4 +466,6 @@ def render(df, results):
         mime="text/csv",
     )
 
-    st.info(f"💡 **Total Loading Factor:** {total_loading:.2%} (Pure Premium × {total_loading:.2f} = Commercial Premium)")
+    st.info(
+        f"💡 **Total Loading Factor:** {total_loading:.2%} (Pure Premium × {total_loading:.2f} = Commercial Premium)"
+    )

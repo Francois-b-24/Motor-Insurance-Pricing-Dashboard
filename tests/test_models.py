@@ -61,6 +61,7 @@ def test_glm_frequency_offset_recovers_baseline():
     true_rate = 0.07
     cc = rng.poisson(exposure * true_rate)
     import pandas as pd
+
     X = pd.DataFrame({"const_feature": np.zeros(n)})
     X_test = X.iloc[:200].copy()
     exp_test = exposure[:200]

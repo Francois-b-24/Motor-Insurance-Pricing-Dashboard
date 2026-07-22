@@ -98,6 +98,7 @@ def _load_xgb_params() -> dict[str, Any]:
 # Frequency models
 # ---------------------------------------------------------------------------
 
+
 def train_glm_frequency(
     X_train: pd.DataFrame,
     claim_count_train: np.ndarray,
@@ -192,6 +193,7 @@ def train_xgboost(
 # Pipeline
 # ---------------------------------------------------------------------------
 
+
 def run_models(
     X_glm: pd.DataFrame,
     X_xgb: pd.DataFrame,
@@ -214,29 +216,55 @@ def run_models(
         severity = df_model["Severity"].to_numpy()
         pure_premium = df_model["PurePremium"].to_numpy()
 
-    (X_glm_train, X_glm_test,
-     X_xgb_train, X_xgb_test,
-     y_train, y_test,
-     w_train, w_test,
-     cc_train, cc_test,
-     sev_train, sev_test,
-     _pp_train, pp_test) = train_test_split(
-        X_glm, X_xgb, y, w, claim_count, severity, pure_premium,
-        test_size=0.25, random_state=42,
+    (
+        X_glm_train,
+        X_glm_test,
+        X_xgb_train,
+        X_xgb_test,
+        y_train,
+        y_test,
+        w_train,
+        w_test,
+        cc_train,
+        cc_test,
+        sev_train,
+        sev_test,
+        _pp_train,
+        pp_test,
+    ) = train_test_split(
+        X_glm,
+        X_xgb,
+        y,
+        w,
+        claim_count,
+        severity,
+        pure_premium,
+        test_size=0.25,
+        random_state=42,
     )
 
     # --- Frequency ---------------------------------------------------------
     glm_freq, glm_freq_pred_train, glm_freq_pred_test = train_glm_frequency(
-        X_glm_train, cc_train, w_train, X_glm_test, w_test,
+        X_glm_train,
+        cc_train,
+        w_train,
+        X_glm_test,
+        w_test,
     )
     xgb_model, _xgb_pred_train, xgb_pred_test = train_xgboost(
-        X_xgb_train, cc_train, w_train, X_xgb_test, w_test,
+        X_xgb_train,
+        cc_train,
+        w_train,
+        X_xgb_test,
+        w_test,
     )
 
     # --- Severity (claims only) -------------------------------------------
     claims_mask_train = (cc_train > 0) & (sev_train > 0)
     claims_mask_test = (cc_test > 0) & (sev_test > 0)
-    avg_severity = float(np.mean(sev_train[claims_mask_train])) if claims_mask_train.any() else 1500.0
+    avg_severity = (
+        float(np.mean(sev_train[claims_mask_train])) if claims_mask_train.any() else 1500.0
+    )
 
     glm_sev = None
     glm_sev_pred_all_test: np.ndarray | None = None

@@ -57,14 +57,20 @@ def compute_lift_curve(y_true, y_pred, weights=None, n_bins: int = 10) -> pd.Dat
     df_lift = pd.DataFrame({"y_true": y_true, "y_pred": y_pred, "w": weights})
     df_lift["decile"] = pd.qcut(df_lift["y_pred"], q=n_bins, labels=False, duplicates="drop")
 
-    lift = df_lift.groupby("decile", observed=True)[["y_pred", "y_true", "w"]].apply(
-        lambda g: pd.Series({
-            "avg_predicted": np.average(g["y_pred"], weights=g["w"]),
-            "avg_actual": np.average(g["y_true"], weights=g["w"]),
-            "exposure": g["w"].sum(),
-            "count": len(g),
-        })
-    ).reset_index()
+    lift = (
+        df_lift.groupby("decile", observed=True)[["y_pred", "y_true", "w"]]
+        .apply(
+            lambda g: pd.Series(
+                {
+                    "avg_predicted": np.average(g["y_pred"], weights=g["w"]),
+                    "avg_actual": np.average(g["y_true"], weights=g["w"]),
+                    "exposure": g["w"].sum(),
+                    "count": len(g),
+                }
+            )
+        )
+        .reset_index()
+    )
     lift = lift.sort_values("avg_predicted")
     lift["decile_label"] = [f"D{i + 1}" for i in range(len(lift))]
     return lift
@@ -104,24 +110,26 @@ def compute_glm_diagnostics(glm_results, y_true, y_pred, weights=None) -> dict[s
         "bic": float(glm_results.bic),
     }
     diag["pseudo_r2"] = (
-        1 - diag["deviance"] / diag["null_deviance"]
-        if diag["null_deviance"] > 0 else 0.0
+        1 - diag["deviance"] / diag["null_deviance"] if diag["null_deviance"] > 0 else 0.0
     )
 
     y_pred_safe = np.clip(y_pred, 1e-10, None)
-    pearson = np.nan_to_num((y_true - y_pred) / np.sqrt(y_pred_safe), nan=0.0, posinf=0.0, neginf=0.0)
-    pearson_chi2 = float(np.sum(weights * pearson ** 2))
+    pearson = np.nan_to_num(
+        (y_true - y_pred) / np.sqrt(y_pred_safe), nan=0.0, posinf=0.0, neginf=0.0
+    )
+    pearson_chi2 = float(np.sum(weights * pearson**2))
     diag["pearson_chi2"] = pearson_chi2
     diag["pearson_chi2_pvalue"] = (
         float(max(0, min(1, 1 - stats.chi2.cdf(pearson_chi2, diag["df_resid"]))))
-        if diag["df_resid"] > 0 else 1.0
+        if diag["df_resid"] > 0
+        else 1.0
     )
 
     if "Poisson" in str(getattr(glm_results, "family", "")):
         dispersion = pearson_chi2 / diag["df_resid"] if diag["df_resid"] > 0 else 1.0
         diag["dispersion_ratio"] = dispersion
         diag["overdispersed"] = dispersion > 1.5
-        dean_denom = float(np.sqrt(2 * np.sum(weights * y_pred_safe ** 2)))
+        dean_denom = float(np.sqrt(2 * np.sum(weights * y_pred_safe**2)))
         if dean_denom > 0:
             dean_stat = float(np.sum(weights * ((y_true - y_pred) ** 2 - y_true)) / dean_denom)
             diag["dean_statistic"] = dean_stat
@@ -134,13 +142,16 @@ def compute_glm_diagnostics(glm_results, y_true, y_pred, weights=None) -> dict[s
     diag["lr_statistic"] = lr_stat
     diag["lr_pvalue"] = (
         float(max(0, min(1, 1 - stats.chi2.cdf(lr_stat, diag["df_model"]))))
-        if diag["df_model"] > 0 else 1.0
+        if diag["df_model"] > 0
+        else 1.0
     )
 
     max_residuals = 10_000
     diag["pearson_residuals"] = pearson[:max_residuals]
     if hasattr(glm_results, "resid_deviance"):
-        dev_res = np.nan_to_num(np.asarray(glm_results.resid_deviance), nan=0.0, posinf=0.0, neginf=0.0)
+        dev_res = np.nan_to_num(
+            np.asarray(glm_results.resid_deviance), nan=0.0, posinf=0.0, neginf=0.0
+        )
         diag["deviance_residuals"] = dev_res[:max_residuals]
     else:
         diag["deviance_residuals"] = np.array([])
@@ -152,13 +163,17 @@ def compute_severity_analysis(severity_values, claim_counts=None) -> dict[str, A
     if severity_values is None or len(severity_values) == 0:
         return {}
     severity_values = np.asarray(severity_values)
-    claim_counts = np.ones(len(severity_values)) if claim_counts is None else np.asarray(claim_counts)
+    claim_counts = (
+        np.ones(len(severity_values)) if claim_counts is None else np.asarray(claim_counts)
+    )
 
     mask = severity_values > 0
     if not mask.any():
         return {}
     sev_nz = severity_values[mask]
-    counts_nz = claim_counts[mask] if len(claim_counts) == len(severity_values) else np.ones(len(sev_nz))
+    counts_nz = (
+        claim_counts[mask] if len(claim_counts) == len(severity_values) else np.ones(len(sev_nz))
+    )
 
     mean = float(np.average(sev_nz, weights=counts_nz))
     std = float(np.sqrt(np.average((sev_nz - mean) ** 2, weights=counts_nz)))
@@ -173,7 +188,11 @@ def compute_severity_analysis(severity_values, claim_counts=None) -> dict[str, A
     analysis["var_95"] = analysis["p95"]
     analysis["var_99"] = analysis["p99"]
     analysis["tvar_95"] = float(sev_nz[sev_nz >= analysis["var_95"]].mean())
-    analysis["tvar_99"] = float(sev_nz[sev_nz >= analysis["var_99"]].mean()) if (sev_nz >= analysis["var_99"]).any() else analysis["var_99"]
+    analysis["tvar_99"] = (
+        float(sev_nz[sev_nz >= analysis["var_99"]].mean())
+        if (sev_nz >= analysis["var_99"]).any()
+        else analysis["var_99"]
+    )
     analysis["skewness"] = float(stats.skew(sev_nz))
     analysis["kurtosis"] = float(stats.kurtosis(sev_nz))
     log_sev = np.log(sev_nz)

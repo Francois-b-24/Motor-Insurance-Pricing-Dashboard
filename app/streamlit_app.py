@@ -64,23 +64,33 @@ st.markdown(CSS_STYLES, unsafe_allow_html=True)
 # Caching
 # ---------------------------------------------------------------------------
 
+
 @st.cache_data(show_spinner="📦 Loading freMTPL2 datasets…")
 def load_cached_data():
     from insuranalytics.data_loader import load_data
+
     return load_data()
 
 
 @st.cache_data(show_spinner="🧮 Preparing modeling features…")
 def get_cached_modeling_data(_df):
     from insuranalytics.data_loader import get_modeling_data
+
     return get_modeling_data(_df)
 
 
 @st.cache_resource(show_spinner="🔁 Loading or training models…")
 def load_or_train_cached(_X_glm, _X_xgb, _y, _w, _cc, _df_model, *, force_retrain=False):
     from insuranalytics.persistence import load_or_train
+
     return load_or_train(
-        _X_glm, _X_xgb, _y, _w, _cc, _df_model, force_retrain=force_retrain,
+        _X_glm,
+        _X_xgb,
+        _y,
+        _w,
+        _cc,
+        _df_model,
+        force_retrain=force_retrain,
     )
 
 
@@ -88,7 +98,13 @@ def _modeling_artifacts(df, *, force_retrain: bool = False):
     """Return (results, manifest). ``results`` carries everything the pages need."""
     X_glm, X_xgb, y, w, claim_count, df_model = get_cached_modeling_data(df)
     return load_or_train_cached(
-        X_glm, X_xgb, y, w, claim_count, df_model, force_retrain=force_retrain,
+        X_glm,
+        X_xgb,
+        y,
+        w,
+        claim_count,
+        df_model,
+        force_retrain=force_retrain,
     )
 
 
@@ -140,14 +156,17 @@ df = load_cached_data()
 
 if page_key == "portfolio":
     from insuranalytics.pages.portfolio import render
+
     render(df)
 
 elif page_key == "methodology":
     from insuranalytics.pages.methodology import render
+
     render(df)
 
 elif page_key == "commercial":
     from insuranalytics.pages.commercial import render
+
     render(df)
 
 elif page_key in MODEL_PAGES:
@@ -158,9 +177,7 @@ elif page_key in MODEL_PAGES:
         st.markdown("---")
         st.markdown("**🧠 Model artefacts**")
         st.caption(f"Trained: `{manifest.trained_at_utc}`")
-        st.caption(
-            f"Features: GLM={manifest.n_features_glm} · XGB={manifest.n_features_xgb}"
-        )
+        st.caption(f"Features: GLM={manifest.n_features_glm} · XGB={manifest.n_features_xgb}")
         if st.button("🔁 Retrain now", help="Force retrain and overwrite cache"):
             load_or_train_cached.clear()
             st.session_state["_force_retrain"] = True
@@ -168,15 +185,19 @@ elif page_key in MODEL_PAGES:
 
     if page_key == "glm_model":
         from insuranalytics.pages.glm_model import render
+
         render(df, results)
     elif page_key == "pure_premium":
         from insuranalytics.pages.pure_premium import render
+
         render(df, results)
     elif page_key == "comparison":
         from insuranalytics.pages.comparison import render
+
         render(results)
     elif page_key == "monitoring":
         from insuranalytics.pages.monitoring import render
+
         render(df, results)
 
 

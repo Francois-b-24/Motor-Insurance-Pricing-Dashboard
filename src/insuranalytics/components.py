@@ -68,9 +68,7 @@ def kpi_card(
             delta_class += " kpi-delta-down"
         delta_html = f'<span class="{delta_class}">{html.escape(delta)}</span>'
 
-    sublabel_html = (
-        f'<div class="kpi-sublabel">{safe_sublabel}</div>' if safe_sublabel else ""
-    )
+    sublabel_html = f'<div class="kpi-sublabel">{safe_sublabel}</div>' if safe_sublabel else ""
 
     st.markdown(
         f"""<div class="kpi-card kpi-tone-{tone}">
