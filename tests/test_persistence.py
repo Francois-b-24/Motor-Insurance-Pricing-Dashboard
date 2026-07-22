@@ -7,8 +7,8 @@ import json
 import pandas as pd
 import pytest
 
-from src import persistence
-from src.persistence import (
+from insuranalytics import persistence
+from insuranalytics.persistence import (
     PIPELINE_VERSION,
     ModelManifest,
     _feature_hash,

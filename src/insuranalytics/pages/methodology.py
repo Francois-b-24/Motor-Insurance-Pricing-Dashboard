@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from src.components import section_header
+from insuranalytics.components import section_header
 
 
 def render(df) -> None:

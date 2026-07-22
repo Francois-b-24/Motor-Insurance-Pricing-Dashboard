@@ -26,7 +26,7 @@ SEGMENT_LABELS: Final[dict] = {
     "VehGas": "Fuel Type",
 }
 
-_STYLES_PATH: Final[Path] = Path(__file__).resolve().parents[1] / "assets" / "styles.css"
+_STYLES_PATH: Final[Path] = Path(__file__).resolve().parents[2] / "assets" / "styles.css"
 
 
 def _load_styles() -> str:

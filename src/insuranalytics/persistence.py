@@ -29,11 +29,11 @@ from typing import Any
 import joblib
 import pandas as pd
 
-from src.models import run_models
+from insuranalytics.models import run_models
 
 logger = logging.getLogger(__name__)
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 ARTIFACTS_DIR = REPO_ROOT / "artifacts"
 MANIFEST_PATH = ARTIFACTS_DIR / "manifest.json"
 RESULTS_PATH = ARTIFACTS_DIR / "results.joblib"

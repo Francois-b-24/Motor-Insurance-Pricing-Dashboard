@@ -5,8 +5,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from src.data_loader import get_modeling_data
-from src.models import (
+from insuranalytics.data_loader import get_modeling_data
+from insuranalytics.models import (
     compute_lift_curve,
     compute_metrics,
     gini_coefficient,

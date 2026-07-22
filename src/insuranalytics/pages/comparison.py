@@ -10,8 +10,8 @@ import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
 
-from src.components import section_header
-from src.config import COLORS
+from insuranalytics.components import section_header
+from insuranalytics.config import COLORS
 
 
 def render(results):

@@ -28,7 +28,7 @@ from sklearn.datasets import fetch_openml  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
-DATA_DIR: Final[Path] = Path(__file__).resolve().parents[1] / "data" / "raw"
+DATA_DIR: Final[Path] = Path(__file__).resolve().parents[2] / "data" / "raw"
 FREQ_PARQUET: Final[Path] = DATA_DIR / "freMTPL2freq.parquet"
 SEV_PARQUET: Final[Path] = DATA_DIR / "freMTPL2sev.parquet"
 FREQ_DATASET_ID: Final[int] = 41214

@@ -6,7 +6,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from src.models import compute_glm_diagnostics, train_glm_frequency
+from insuranalytics.models import compute_glm_diagnostics, train_glm_frequency
 
 
 def test_dispersion_near_one_for_well_specified_poisson():

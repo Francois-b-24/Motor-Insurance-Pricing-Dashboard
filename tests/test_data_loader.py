@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from src.data_loader import get_modeling_data
+from insuranalytics.data_loader import get_modeling_data
 
 
 def test_get_modeling_data_shapes(clean_frame):

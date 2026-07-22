@@ -11,8 +11,8 @@ import plotly.graph_objects as go
 import statsmodels.api as sm
 import streamlit as st
 
-from src.components import fmt_number, kpi_card, section_header
-from src.config import COLORS, SEGMENT_LABELS
+from insuranalytics.components import fmt_number, kpi_card, section_header
+from insuranalytics.config import COLORS, SEGMENT_LABELS
 
 
 def render(df, results):

@@ -14,8 +14,8 @@ from __future__ import annotations
 import logging
 import sys
 
-from src.data_loader import get_modeling_data, load_data
-from src.persistence import load_or_train
+from insuranalytics.data_loader import get_modeling_data, load_data
+from insuranalytics.persistence import load_or_train
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("train_and_persist")

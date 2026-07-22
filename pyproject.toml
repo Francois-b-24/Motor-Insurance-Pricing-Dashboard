@@ -40,7 +40,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src"]
+packages = ["src/insuranalytics"]
 
 [tool.ruff]
 line-length = 100
@@ -78,13 +78,13 @@ filterwarnings = [
 ]
 
 [tool.coverage.run]
-source = ["src"]
+source = ["insuranalytics"]
 omit = [
     # Streamlit pages render UI side-effects only; they are covered by
     # smoke tests via streamlit.testing rather than unit tests.
-    "src/pages/*",
-    "src/components.py",
-    "src/config.py",
+    "src/insuranalytics/pages/*",
+    "src/insuranalytics/components.py",
+    "src/insuranalytics/config.py",
 ]
 
 [tool.coverage.report]

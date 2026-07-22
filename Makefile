@@ -15,18 +15,18 @@ train:
 	$(PYTHON) scripts/train_and_persist.py
 
 run:
-	$(PYTHON) -m streamlit run app.py
+	$(PYTHON) -m streamlit run app/streamlit_app.py
 
 test:
-	$(PYTHON) -m pytest --cov=src --cov-report=term-missing --cov-fail-under=60
+	$(PYTHON) -m pytest --cov=insuranalytics --cov-report=term-missing --cov-fail-under=60
 
 lint:
-	$(PYTHON) -m ruff check src tests
-	$(PYTHON) -m black --check src tests
+	$(PYTHON) -m ruff check src tests app scripts
+	$(PYTHON) -m black --check src tests app scripts
 
 format:
-	$(PYTHON) -m ruff check --fix src tests
-	$(PYTHON) -m black src tests
+	$(PYTHON) -m ruff check --fix src tests app scripts
+	$(PYTHON) -m black src tests app scripts
 
 type:
 	$(PYTHON) -m mypy src

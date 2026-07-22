@@ -9,8 +9,8 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from src.components import kpi_card, section_header
-from src.config import COLORS, SEGMENT_LABELS
+from insuranalytics.components import kpi_card, section_header
+from insuranalytics.config import COLORS, SEGMENT_LABELS
 
 
 def _compute_psi(expected, actual, bins=10):
