@@ -1,4 +1,4 @@
-.PHONY: install lock export snapshot train compare-runs mlflow-ui run test lint format type security docker-build docker-run clean
+.PHONY: install lock export snapshot data reproduce train compare-runs mlflow-ui run test lint format type security docker-build docker-run clean
 
 PYTHON ?= .venv/bin/python
 PIP    ?= .venv/bin/pip
@@ -20,8 +20,31 @@ export:
 snapshot:
 	$(PYTHON) scripts/snapshot_data.py
 
+# Fetch the DVC-tracked freMTPL2 parquet files. Falls back to re-downloading
+# from OpenML when the DVC remote has no cached blobs (e.g. a fresh clone that
+# never received .dvc-storage/).
+data:
+	$(PYTHON) -m dvc pull || $(MAKE) snapshot
+
 train:
 	$(PYTHON) scripts/train_and_persist.py
+
+# ---------------------------------------------------------------------------
+# One-shot reproduction from a fresh clone:
+#   environment (uv.lock) -> data (DVC) -> training + MLflow run
+# Steps are forced sequential: `data` and `train` need the venv `install`
+# creates, so this must not be parallelised with `make -j`.
+# ---------------------------------------------------------------------------
+.NOTPARALLEL: reproduce
+reproduce:
+	$(MAKE) install
+	$(MAKE) data
+	$(MAKE) train
+	@echo ""
+	@echo "Reproduction complete."
+	@echo "  artifacts/  -> results.joblib + manifest.json"
+	@echo "  mlruns/     -> MLflow pricing run (make compare-runs / make mlflow-ui)"
+	@echo "  make run    -> launch the dashboard"
 
 # Compare logged MLflow pricing runs in the terminal.
 compare-runs:
