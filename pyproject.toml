@@ -64,7 +64,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"src/pages/*.py" = ["E402"]  # Streamlit pages have ordering constraints
+"src/insuranalytics/pages/*.py" = ["E402"]  # Streamlit pages have ordering constraints
 
 [tool.black]
 line-length = 100
