@@ -1,13 +1,19 @@
 # 🏎️ Motor Insurance Pricing Dashboard
 
 [![CI](https://github.com/Francois-b-24/Motor-Insurance-Pricing-Dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/Francois-b-24/Motor-Insurance-Pricing-Dashboard/actions/workflows/ci.yml)
-[![Coverage](https://img.shields.io/badge/coverage-73%25-green)](#-tests--quality)
+[![Coverage](https://img.shields.io/badge/coverage-78%25-green)](#-tests--quality)
 
 Live demo: **https://insuranalytics.streamlit.app/**
 
 End-to-end pricing actuary toolkit built with Streamlit: portfolio analysis,
 GLM frequency + severity modelling, XGBoost benchmark with SHAP, monitoring
 and commercial pricing / elasticity.
+
+![Portfolio overview](assets/screenshots/portfolio.png)
+
+| GLM vs XGBoost | Pure premium |
+|---|---|
+| ![Model comparison](assets/screenshots/comparison.png) | ![Pure premium](assets/screenshots/pure-premium.png) |
 
 ## 📋 Pages
 
@@ -185,8 +191,23 @@ make export   # regenerate requirements.txt from uv.lock
 * **Encoding** — categoricals are one-hot encoded with `drop_first=True`
   for the GLM (no perfect collinearity) and `drop_first=False` for
   XGBoost (explicit reference levels help tree splits).
-* **Sub-sampling** — modeling pages use a 100 000-row stratified
-  sub-sample; **all** claim rows are retained.
+* **Sub-sampling** — modeling pages use a 100 000-row sub-sample: **all**
+  33 857 policies with a claim are retained, the others are drawn at random.
+
+### Results
+
+Portfolio after cleaning: 669 912 policies, 357 102 policy-years, 35 889 claims,
+observed frequency 0.1005, average pure premium €125.
+
+Test set (25 000 policies from the sub-sample), reproducible with `make train`:
+
+| Metric | GLM | XGBoost |
+|---|---|---|
+| Frequency — Gini | 0.244 | 0.333 |
+| Frequency — RMSE | 1.553 | 1.523 |
+| Pure premium — Gini | 0.208 | 0.269 |
+
+The Gamma severity model ranks claims weakly (Gini 0.043 on claims only).
 
 ## ⚠️ Limitations & disclaimers
 
@@ -203,6 +224,12 @@ or quote/conversion logs. The following dashboard sections are
 
 These are flagged with a warning banner in-app. See the **Methodology**
 page for the full disclosure and the in-production equivalents.
+
+**Known limitation — predicted levels are too high.** Policies with a claim make
+up 34 % of the modelling sub-sample against 5 % of the portfolio, and this is not
+corrected yet. Applied to the whole portfolio, the GLM predicts a mean frequency
+of 0.62 (observed: 0.10) and a mean pure premium of about €1 050 (observed: €125).
+Use the models to **rank** risks; do not read the simulator output as a price.
 
 ## 👤 Author
 

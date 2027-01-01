@@ -18,8 +18,8 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --extra dev --frozen
-      - run: uv run ruff check src tests app scripts
-      - run: uv run black --check src tests app scripts
+      - run: uv run ruff check src tests app scripts app.py
+      - run: uv run black --check src tests app scripts app.py
 
   typecheck:
     runs-on: ubuntu-latest

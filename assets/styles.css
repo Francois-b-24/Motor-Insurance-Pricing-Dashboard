@@ -55,6 +55,7 @@ h1 { margin-bottom: 0.25rem; }
         0 4px 10px -4px rgba(0, 0, 0, 0.18);
     margin-bottom: 12px;
     overflow: hidden;
+    container-type: inline-size;
     isolation: isolate;
     will-change: transform;
     transform: translateZ(0); /* trigger compositing once */
@@ -114,6 +115,20 @@ h1 { margin-bottom: 0.25rem; }
     outline-offset: 2px;
 }
 
+/* Rows of KPI cards wrap onto several lines instead of squeezing the cards. */
+[data-testid="stHorizontalBlock"]:has(.kpi-card) {
+    flex-wrap: wrap;
+}
+[data-testid="stHorizontalBlock"]:has(.kpi-card) > [data-testid="stColumn"] {
+    min-width: 180px;
+}
+/* Six cards: a regular 3 x 2 grid (Streamlit stacks columns below 640px). */
+@media (min-width: 641px) {
+    [data-testid="stHorizontalBlock"]:has(.kpi-card):has(> :nth-child(6)) > [data-testid="stColumn"] {
+        min-width: calc(33.333% - 1rem);
+    }
+}
+
 /* Inner layout */
 .kpi-card-head {
     display: flex;
@@ -125,6 +140,8 @@ h1 { margin-bottom: 0.25rem; }
 .kpi-card h3,
 .kpi-card-green h3 {
     margin: 0;
+    overflow-wrap: normal;                    /* wrap between words only */
+    word-break: normal;
     font-size: 11px;
     font-weight: 600;
     opacity: 0.86;
@@ -136,7 +153,9 @@ h1 { margin-bottom: 0.25rem; }
 .kpi-card-green h1 {
     position: relative; z-index: 1;
     margin: 6px 0 0 0;
-    font-size: 30px;
+    white-space: nowrap;                      /* never split a number */
+    font-size: 24px;                          /* no container-query support */
+    font-size: clamp(18px, 15cqi, 30px);      /* scales with the card width */
     font-weight: 700;
     line-height: 1.1;
     font-variant-numeric: tabular-nums;       /* aligns digits across cards */

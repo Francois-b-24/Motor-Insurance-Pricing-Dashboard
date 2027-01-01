@@ -61,12 +61,12 @@ test:
 	$(PYTHON) -m pytest --cov=insuranalytics --cov-report=term-missing --cov-fail-under=60
 
 lint:
-	$(PYTHON) -m ruff check src tests app scripts
-	$(PYTHON) -m black --check src tests app scripts
+	$(PYTHON) -m ruff check src tests app scripts app.py
+	$(PYTHON) -m black --check src tests app scripts app.py
 
 format:
-	$(PYTHON) -m ruff check --fix src tests app scripts
-	$(PYTHON) -m black src tests app scripts
+	$(PYTHON) -m ruff check --fix src tests app scripts app.py
+	$(PYTHON) -m black src tests app scripts app.py
 
 type:
 	$(PYTHON) -m mypy src

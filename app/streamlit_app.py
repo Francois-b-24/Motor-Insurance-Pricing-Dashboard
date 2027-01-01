@@ -9,8 +9,14 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
+from pathlib import Path
 
 import streamlit as st
+
+# Hosts that only install requirements.txt (e.g. Streamlit Cloud) do not install
+# the project package itself, so make ``src/`` importable explicitly.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from insuranalytics.config import CSS_STYLES
 

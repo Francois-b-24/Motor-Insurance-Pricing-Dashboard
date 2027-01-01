@@ -45,7 +45,7 @@ def render(df) -> None:
           ``drop_first=True`` for the GLM (avoids perfect collinearity) and
           ``drop_first=False`` for XGBoost (gives the trees the reference
           level explicitly).
-        * **Sub-sampling** — modeling pages use a stratified sub-sample
+        * **Sub-sampling** — modeling pages use a sub-sample
           (100 000 policies, all claim rows retained, non-claim rows
           sampled). Portfolio analysis uses the full dataset. Numbers
           between pages can therefore differ — by design.
@@ -79,6 +79,10 @@ def render(df) -> None:
 
     section_header("📋 Known limitations")
     st.markdown("""
+        * **Predicted levels are too high** — policies with a claim make up
+          34 % of the modelling sub-sample against 5 % of the portfolio, and
+          this is not corrected yet. Use the models to rank risks, not to
+          read a price from the simulator.
         * No regional rating variability beyond the ``Region`` one-hot
           encoding — no fixed-effect / spatial smoothing.
         * No interaction features (e.g. ``DrivAge × BonusMalus``).
@@ -95,7 +99,7 @@ def render(df) -> None:
         uv sync                              # install dependencies
         python scripts/snapshot_data.py      # download & checksum the data
         python scripts/train_and_persist.py  # persist models to artifacts/
-        streamlit run app.py
+        streamlit run app/streamlit_app.py
         ```
 
         Tests live in ``tests/`` and run via ``pytest --cov=src``. CI is
