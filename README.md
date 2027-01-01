@@ -162,15 +162,13 @@ make export   # regenerate requirements.txt from uv.lock
 │   └── pages/                   # One module per page
 ├── assets/styles.css            # Externalised CSS
 ├── configs/models.yaml          # XGBoost hyperparameters
-├── notebooks/                   # Exploratory work only
 ├── scripts/
 │   ├── snapshot_data.py         # OpenML → Parquet snapshot + sha256
 │   ├── train_and_persist.py     # Train, persist, log to MLflow
 │   └── compare_runs.py          # Compare MLflow pricing runs
 ├── tests/                       # pytest suite (offline fixtures)
 ├── data/
-│   ├── raw/*.parquet.dvc        # DVC pointers (payloads gitignored)
-│   └── processed/
+│   └── raw/*.parquet.dvc        # DVC pointers (payloads gitignored)
 ├── artifacts/                   # Trained models (gitignored)
 ├── mlruns/                      # MLflow tracking store (gitignored)
 ├── .dvc/ + .dvc-storage/        # DVC config + local remote (storage gitignored)
