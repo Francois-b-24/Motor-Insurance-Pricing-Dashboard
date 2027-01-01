@@ -29,8 +29,8 @@ def render(df, results):
     n_train = len(results["df_model"])
 
     st.caption(
-        f"📐 *Model trained on a stratified sample of {n_train:,.0f} policies "
-        f"(all claims retained) from {len(df):,.0f} total policies.*"
+        f"📐 *Model trained on a sample of {n_train:,.0f} policies "
+        f"(all claims retained, other policies reweighted) from {len(df):,.0f} total policies.*"
     )
 
     col1, col2, col3, col4 = st.columns(4)
@@ -243,6 +243,9 @@ def render(df, results):
         sim_sev = float(glm_sev.predict(sim_input_c)[0])
     else:
         sim_sev = float(results["avg_severity"])
+
+    # Expected cost per claim, counting claims with no recorded cost.
+    sim_sev *= results["paid_claim_share"]
 
     sim_pp = sim_freq * sim_sev
     sim_pp_lo = sim_freq_lo * sim_sev

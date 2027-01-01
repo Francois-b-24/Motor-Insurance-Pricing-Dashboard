@@ -204,7 +204,9 @@ def get_modeling_data(df: pd.DataFrame, max_rows: int = 100_000):
 
     Sub-samples to ``max_rows`` (stratified on ``ClaimNb``) to limit memory on
     Streamlit Cloud. All claim rows are retained; only non-claim rows are
-    sampled. Returns two encodings (GLM vs XGBoost) so each model uses the
+    sampled. ``df_model["SampleWeight"]`` holds the number of portfolio policies
+    each row stands for, so that models fitted on this claim-enriched sample can
+    still predict portfolio-level frequencies. Returns two encodings (GLM vs XGBoost) so each model uses the
     appropriate parameterisation.
 
     Returns
@@ -239,6 +241,7 @@ def get_modeling_data(df: pd.DataFrame, max_rows: int = 100_000):
         + [c for c in bin_cols if c in df.columns]
     )
     df_model = df[cols_needed].dropna(subset=FEATURES).copy()
+    df_model["SampleWeight"] = 1.0
 
     rng_seed = 42
     if len(df_model) > max_rows:
@@ -252,8 +255,11 @@ def get_modeling_data(df: pd.DataFrame, max_rows: int = 100_000):
                 df_model[~has_claim].sample(n=n_sample_no_claims, random_state=rng_seed).index
             )
             df_model = df_model.loc[idx_claims.union(idx_no_claims)].copy()
+            df_model.loc[idx_no_claims, "SampleWeight"] = n_no_claims / n_sample_no_claims
         else:
+            n_total = len(df_model)
             df_model = df_model.sample(n=max_rows, random_state=rng_seed).copy()
+            df_model["SampleWeight"] = n_total / max_rows
         logger.info(
             "Sub-sampled modeling data to %d rows (all %d claims retained)",
             len(df_model),

@@ -41,7 +41,7 @@ RESULTS_PATH = ARTIFACTS_DIR / "results.joblib"
 # Bump this when the modeling pipeline changes shape in a way that
 # `feature_hash` alone cannot detect (e.g. metric renamed, severity
 # evaluation logic changed).
-PIPELINE_VERSION = "0.2.0"
+PIPELINE_VERSION = "0.3.0"
 
 
 @dataclass(frozen=True)
