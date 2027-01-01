@@ -21,6 +21,9 @@ from pathlib import Path
 
 import mlflow
 
+# MLflow 3 refuses local directories such as ``mlruns/`` unless told otherwise.
+os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", "true")
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_TRACKING_DIR = REPO_ROOT / "mlruns"
 EXPERIMENT_NAME = "motor-insurance-pricing"
