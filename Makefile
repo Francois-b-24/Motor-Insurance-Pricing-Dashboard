@@ -52,7 +52,7 @@ compare-runs:
 
 # Launch the MLflow UI against the local tracking store (http://localhost:5000).
 mlflow-ui:
-	$(PYTHON) -m mlflow ui --backend-store-uri mlruns
+	MLFLOW_ALLOW_FILE_STORE=true $(PYTHON) -m mlflow ui --backend-store-uri mlruns
 
 run:
 	$(PYTHON) -m streamlit run app/streamlit_app.py

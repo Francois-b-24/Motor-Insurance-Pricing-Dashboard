@@ -20,6 +20,7 @@ imports this module.
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +30,9 @@ import mlflow.xgboost
 import numpy as np
 
 logger = logging.getLogger(__name__)
+
+# MLflow 3 refuses local directories such as ``mlruns/`` unless told otherwise.
+os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", "true")
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_TRACKING_DIR = REPO_ROOT / "mlruns"
@@ -160,8 +164,6 @@ def log_pipeline_run(
     Returns the parent run id. ``tracking_uri`` defaults to the local
     ``mlruns/`` directory (or ``MLFLOW_TRACKING_URI`` if set in the env).
     """
-    import os
-
     uri = tracking_uri or os.environ.get("MLFLOW_TRACKING_URI") or DEFAULT_TRACKING_DIR.as_uri()
     mlflow.set_tracking_uri(uri)
     mlflow.set_experiment(EXPERIMENT_NAME)
