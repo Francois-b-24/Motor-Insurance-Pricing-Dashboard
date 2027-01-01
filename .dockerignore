@@ -22,7 +22,6 @@ dist
 build
 .venv
 .venv*
-README.md
 LICENSE
 Dockerfile
 .dockerignore

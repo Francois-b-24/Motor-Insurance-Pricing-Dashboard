@@ -50,7 +50,7 @@ The venv is at `.venv/`; the `Makefile` hardcodes `.venv/bin/python`, so most co
 
 `load_or_train` is the production-readiness keystone: it reads `artifacts/manifest.json` + `artifacts/results.joblib` and **only retrains when** the feature hash, n_features or `PIPELINE_VERSION` changes. The sidebar's **🔁 Retrain now** button calls `load_or_train_cached.clear()` and re-invokes with `force_retrain=True`.
 
-Bump `insuranalytics.persistence.PIPELINE_VERSION` (currently `0.2.0`) whenever you change something `_feature_hash` cannot detect (metric semantics, returned keys, severity logic).
+Bump `insuranalytics.persistence.PIPELINE_VERSION` (currently `0.3.0`) whenever you change something `_feature_hash` cannot detect (metric semantics, returned keys, severity logic).
 
 ### Module split
 `models.py` was deliberately split; keep the boundaries:

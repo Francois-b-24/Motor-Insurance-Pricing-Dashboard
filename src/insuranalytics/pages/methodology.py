@@ -41,13 +41,17 @@ def render(df) -> None:
           least one claim. Evaluation Gini is computed **on the claims-only
           subset of the test set** to avoid the inflation that occurs when
           predicting a near-constant severity for non-claim policies.
+        * **Pure premium** — frequency × share of claims with a positive cost
+          × severity. About 27 % of claims have no recorded cost: the
+          frequency counts them, the severity model does not.
         * **Encoding** — categoricals are one-hot encoded with
           ``drop_first=True`` for the GLM (avoids perfect collinearity) and
           ``drop_first=False`` for XGBoost (gives the trees the reference
           level explicitly).
         * **Sub-sampling** — modeling pages use a sub-sample
           (100 000 policies, all claim rows retained, non-claim rows
-          sampled). Portfolio analysis uses the full dataset. Numbers
+          sampled and weighted by the number of policies they stand for, so
+          that predictions and test metrics are at portfolio level). Portfolio analysis uses the full dataset. Numbers
           between pages can therefore differ — by design.
         * **Outlier handling** — severities above the 99.5th percentile of
           non-zero claims are clipped, exposure restricted to ``[0.01, 1.0]``
@@ -79,10 +83,6 @@ def render(df) -> None:
 
     section_header("📋 Known limitations")
     st.markdown("""
-        * **Predicted levels are too high** — policies with a claim make up
-          34 % of the modelling sub-sample against 5 % of the portfolio, and
-          this is not corrected yet. Use the models to rank risks, not to
-          read a price from the simulator.
         * No regional rating variability beyond the ``Region`` one-hot
           encoding — no fixed-effect / spatial smoothing.
         * No interaction features (e.g. ``DrivAge × BonusMalus``).

@@ -10,8 +10,12 @@ Methodological notes
   (severity > 0). It is **evaluated** on the claims-only subset of the test
   set — evaluating on the full test set inflates the apparent Gini because
   the prediction is constant for non-claim policies.
-* Pure Premium = predicted frequency × predicted severity, both expressed in
-  per-policy terms.
+* The modeling sample keeps every claim but only part of the other policies.
+  ``SampleWeight`` (see ``data_loader.get_modeling_data``) restores the
+  portfolio mix in the frequency fits and in all test-set metrics; without it
+  predicted frequencies are several times too high.
+* Pure Premium = predicted frequency × share of claims with a positive cost ×
+  predicted severity, all expressed in per-policy terms.
 * Hyperparameters for XGBoost are loaded from ``configs/models.yaml`` to
   decouple model tuning from application code.
 """
@@ -105,12 +109,14 @@ def train_glm_frequency(
     exposure_train: np.ndarray,
     X_test: pd.DataFrame,
     exposure_test: np.ndarray,
+    sample_weight_train: np.ndarray | None = None,
 ):
     """Fit a Poisson GLM on claim counts with ``offset = log(Exposure)``.
 
     Returns the fitted result object and **per-policy** predicted frequencies
     on train and test sets (the model's mean is ``exposure × frequency``; we
     divide back out to obtain per-policy frequency for downstream pricing).
+    ``sample_weight_train`` is the number of policies each row stands for.
     """
     X_train_c = sm.add_constant(X_train, has_constant="add")
     X_test_c = sm.add_constant(X_test, has_constant="add")
@@ -123,6 +129,7 @@ def train_glm_frequency(
             X_train_c,
             family=sm.families.Poisson(link=sm.families.links.Log()),
             offset=offset_train,
+            freq_weights=sample_weight_train,
         ).fit(maxiter=100, method="IRLS")
     except PerfectSeparationError:
         logger.exception("Perfect separation while fitting Poisson GLM")
@@ -167,6 +174,7 @@ def train_xgboost(
     exposure_train: np.ndarray,
     X_test: pd.DataFrame,
     exposure_test: np.ndarray,
+    sample_weight_train: np.ndarray | None = None,
 ):
     """XGBoost frequency model. Uses ``base_margin = log(Exposure)`` to align
     with the Poisson offset convention so predictions are comparable to GLM.
@@ -179,6 +187,7 @@ def train_xgboost(
     model.fit(
         X_train,
         claim_count_train,
+        sample_weight=sample_weight_train,
         base_margin=offset_train,
         verbose=False,
     )
@@ -207,7 +216,12 @@ def run_models(
     * Poisson GLM on claim counts with log-exposure offset.
     * XGBoost on claim counts with log-exposure base_margin.
     * Gamma GLM on severity (claims only).
-    * Pure premium = frequency × severity, evaluated on the test set.
+    * Pure premium = frequency × paid-claim share × severity, evaluated on the
+      test set.
+
+    ``df_model["SampleWeight"]``, when present, weights the frequency fits and
+    the metrics. The returned ``w_test`` is exposure × sample weight, i.e. the
+    portfolio exposure each test row stands for.
     """
     if df_model is None:
         severity = np.zeros(len(y))
@@ -215,6 +229,10 @@ def run_models(
     else:
         severity = df_model["Severity"].to_numpy()
         pure_premium = df_model["PurePremium"].to_numpy()
+    if df_model is None or "SampleWeight" not in df_model:
+        sample_weight = np.ones(len(y))
+    else:
+        sample_weight = df_model["SampleWeight"].to_numpy()
 
     (
         X_glm_train,
@@ -231,6 +249,8 @@ def run_models(
         sev_test,
         _pp_train,
         pp_test,
+        sw_train,
+        sw_test,
     ) = train_test_split(
         X_glm,
         X_xgb,
@@ -239,6 +259,7 @@ def run_models(
         claim_count,
         severity,
         pure_premium,
+        sample_weight,
         test_size=0.25,
         random_state=42,
     )
@@ -250,6 +271,7 @@ def run_models(
         w_train,
         X_glm_test,
         w_test,
+        sw_train,
     )
     xgb_model, _xgb_pred_train, xgb_pred_test = train_xgboost(
         X_xgb_train,
@@ -257,13 +279,25 @@ def run_models(
         w_train,
         X_xgb_test,
         w_test,
+        sw_train,
     )
+    # From here on, weights are the portfolio exposure each row stands for.
+    w_train = w_train * sw_train
+    w_test = w_test * sw_test
 
     # --- Severity (claims only) -------------------------------------------
     claims_mask_train = (cc_train > 0) & (sev_train > 0)
     claims_mask_test = (cc_test > 0) & (sev_test > 0)
     avg_severity = (
         float(np.mean(sev_train[claims_mask_train])) if claims_mask_train.any() else 1500.0
+    )
+
+    # Frequency counts every claim, severity only those with a positive cost.
+    n_claims_train = cc_train.sum()
+    paid_claim_share = (
+        float(cc_train[claims_mask_train].sum() / n_claims_train)
+        if claims_mask_train.any()
+        else 1.0
     )
 
     glm_sev = None
@@ -290,8 +324,10 @@ def run_models(
         glm_sev_pred_all_test = np.full(len(X_glm_test), avg_severity)
 
     # --- Pure premium ------------------------------------------------------
-    glm_pp_pred_test = combine_pure_premium(glm_freq_pred_test, glm_sev_pred_all_test)
-    xgb_pp_pred_test = combine_pure_premium(xgb_pred_test, glm_sev_pred_all_test)
+    glm_pp_pred_test = combine_pure_premium(
+        glm_freq_pred_test, glm_sev_pred_all_test, paid_claim_share
+    )
+    xgb_pp_pred_test = combine_pure_premium(xgb_pred_test, glm_sev_pred_all_test, paid_claim_share)
 
     # --- Metrics -----------------------------------------------------------
     # Frequency on the full test set
@@ -333,6 +369,7 @@ def run_models(
         "xgb_model": xgb_model,
         "glm_sev_results": glm_sev,
         "avg_severity": avg_severity,
+        "paid_claim_share": paid_claim_share,
         # Held-out test splits (raw arrays for plotting + monitoring)
         "df_model": df_model,
         "X_test": X_glm_test,

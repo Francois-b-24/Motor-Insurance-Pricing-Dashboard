@@ -192,20 +192,21 @@ make export   # regenerate requirements.txt from uv.lock
   for the GLM (no perfect collinearity) and `drop_first=False` for
   XGBoost (explicit reference levels help tree splits).
 * **Sub-sampling** — modeling pages use a 100 000-row sub-sample: **all**
-  33 857 policies with a claim are retained, the others are drawn at random.
+  33 857 policies with a claim are retained, the others are drawn at random and
+  reweighted so that predictions stay at portfolio level.
 
 ### Results
 
 Portfolio after cleaning: 669 912 policies, 357 102 policy-years, 35 889 claims,
 observed frequency 0.1005, average pure premium €125.
 
-Test set (25 000 policies from the sub-sample), reproducible with `make train`:
+Test set (25 000 policies from the sub-sample, reweighted to the portfolio), reproducible with `make train`:
 
 | Metric | GLM | XGBoost |
 |---|---|---|
-| Frequency — Gini | 0.244 | 0.333 |
-| Frequency — RMSE | 1.553 | 1.523 |
-| Pure premium — Gini | 0.208 | 0.269 |
+| Frequency — Gini | 0.244 | 0.344 |
+| Frequency — RMSE | 0.666 | 0.660 |
+| Pure premium — Gini | 0.262 | 0.335 |
 
 The Gamma severity model ranks claims weakly (Gini 0.043 on claims only).
 
@@ -225,11 +226,18 @@ or quote/conversion logs. The following dashboard sections are
 These are flagged with a warning banner in-app. See the **Methodology**
 page for the full disclosure and the in-production equivalents.
 
-**Known limitation — predicted levels are too high.** Policies with a claim make
-up 34 % of the modelling sub-sample against 5 % of the portfolio, and this is not
-corrected yet. Applied to the whole portfolio, the GLM predicts a mean frequency
-of 0.62 (observed: 0.10) and a mean pure premium of about €1 050 (observed: €125).
-Use the models to **rank** risks; do not read the simulator output as a price.
+**Calibration.** The modelling sub-sample over-represents policies with a claim
+(34 % against 5 % of the portfolio). Each row is therefore weighted by the number
+of policies it stands for, and the 27 % of claims with no recorded cost are included
+in the cost per claim. Applied to the whole portfolio:
+
+| Exposure-weighted mean | Observed | GLM | XGBoost |
+|---|---|---|---|
+| Claim frequency | 0.1005 | 0.1010 | 0.1032 |
+| Pure premium | €124.9 | €126.7 | €129.3 |
+
+XGBoost stays about 3 % above the observed level. These are portfolio averages:
+individual premiums remain uncertain, mainly because severity is hard to predict.
 
 ## 👤 Author
 
