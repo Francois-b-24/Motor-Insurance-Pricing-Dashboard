@@ -1,32 +1,72 @@
-.PHONY: install snapshot train run test lint format type security docker-build docker-run clean
+.PHONY: install lock export snapshot data reproduce train compare-runs mlflow-ui run test lint format type security docker-build docker-run clean
 
 PYTHON ?= .venv/bin/python
 PIP    ?= .venv/bin/pip
 
+# uv sync recreates .venv from uv.lock (deps + the editable project package),
+# so `import insuranalytics` resolves without a separate install step.
 install:
-	uv venv --python 3.11
-	uv pip install -r requirements.txt
-	uv pip install -e ".[dev]"
+	uv sync --extra dev
+
+# Re-resolve the dependency graph and refresh uv.lock after editing pyproject.
+lock:
+	uv lock
+
+# Regenerate the pinned runtime requirements.txt from the lock (Streamlit Cloud
+# / Docker consume this; the source of truth stays pyproject.toml + uv.lock).
+export:
+	uv export --no-dev --no-emit-project --format requirements-txt --no-hashes -o requirements.txt
 
 snapshot:
 	$(PYTHON) scripts/snapshot_data.py
 
+# Fetch the DVC-tracked freMTPL2 parquet files. Falls back to re-downloading
+# from OpenML when the DVC remote has no cached blobs (e.g. a fresh clone that
+# never received .dvc-storage/).
+data:
+	$(PYTHON) -m dvc pull || $(MAKE) snapshot
+
 train:
 	$(PYTHON) scripts/train_and_persist.py
 
+# ---------------------------------------------------------------------------
+# One-shot reproduction from a fresh clone:
+#   environment (uv.lock) -> data (DVC) -> training + MLflow run
+# Steps are forced sequential: `data` and `train` need the venv `install`
+# creates, so this must not be parallelised with `make -j`.
+# ---------------------------------------------------------------------------
+.NOTPARALLEL: reproduce
+reproduce:
+	$(MAKE) install
+	$(MAKE) data
+	$(MAKE) train
+	@echo ""
+	@echo "Reproduction complete."
+	@echo "  artifacts/  -> results.joblib + manifest.json"
+	@echo "  mlruns/     -> MLflow pricing run (make compare-runs / make mlflow-ui)"
+	@echo "  make run    -> launch the dashboard"
+
+# Compare logged MLflow pricing runs in the terminal.
+compare-runs:
+	$(PYTHON) scripts/compare_runs.py
+
+# Launch the MLflow UI against the local tracking store (http://localhost:5000).
+mlflow-ui:
+	$(PYTHON) -m mlflow ui --backend-store-uri mlruns
+
 run:
-	$(PYTHON) -m streamlit run app.py
+	$(PYTHON) -m streamlit run app/streamlit_app.py
 
 test:
-	$(PYTHON) -m pytest --cov=src --cov-report=term-missing --cov-fail-under=60
+	$(PYTHON) -m pytest --cov=insuranalytics --cov-report=term-missing --cov-fail-under=60
 
 lint:
-	$(PYTHON) -m ruff check src tests
-	$(PYTHON) -m black --check src tests
+	$(PYTHON) -m ruff check src tests app scripts app.py
+	$(PYTHON) -m black --check src tests app scripts app.py
 
 format:
-	$(PYTHON) -m ruff check --fix src tests
-	$(PYTHON) -m black src tests
+	$(PYTHON) -m ruff check --fix src tests app scripts app.py
+	$(PYTHON) -m black src tests app scripts app.py
 
 type:
 	$(PYTHON) -m mypy src

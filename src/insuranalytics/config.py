@@ -12,8 +12,14 @@ COLORS: Final[dict] = {
     "success": "#2ecc71",
     "warning": "#f39c12",
     "palette": [
-        "#1e3a5f", "#3d7bc7", "#5ba3e6", "#8ec3f5", "#c4dff6",
-        "#e74c3c", "#f39c12", "#2ecc71",
+        "#1e3a5f",
+        "#3d7bc7",
+        "#5ba3e6",
+        "#8ec3f5",
+        "#c4dff6",
+        "#e74c3c",
+        "#f39c12",
+        "#2ecc71",
     ],
 }
 
@@ -26,7 +32,7 @@ SEGMENT_LABELS: Final[dict] = {
     "VehGas": "Fuel Type",
 }
 
-_STYLES_PATH: Final[Path] = Path(__file__).resolve().parents[1] / "assets" / "styles.css"
+_STYLES_PATH: Final[Path] = Path(__file__).resolve().parents[2] / "assets" / "styles.css"
 
 
 def _load_styles() -> str:

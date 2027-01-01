@@ -12,13 +12,13 @@ import importlib
 import pytest
 
 PAGES = [
-    "src.pages.portfolio",
-    "src.pages.glm_model",
-    "src.pages.pure_premium",
-    "src.pages.comparison",
-    "src.pages.monitoring",
-    "src.pages.commercial",
-    "src.pages.methodology",
+    "insuranalytics.pages.portfolio",
+    "insuranalytics.pages.glm_model",
+    "insuranalytics.pages.pure_premium",
+    "insuranalytics.pages.comparison",
+    "insuranalytics.pages.monitoring",
+    "insuranalytics.pages.commercial",
+    "insuranalytics.pages.methodology",
 ]
 
 
@@ -32,7 +32,7 @@ def test_page_module_exposes_render(module_path: str) -> None:
 def test_app_module_imports_without_error() -> None:
     # Streamlit's AppTest would run the script; here we only need to verify
     # imports resolve. We do this by importing the package and config.
-    from src import config
+    from insuranalytics import config
 
     assert config.CSS_STYLES.startswith("<style>")
     assert "Driver Age" in config.SEGMENT_LABELS["DrivAge_bin"]

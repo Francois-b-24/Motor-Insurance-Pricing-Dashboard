@@ -1,0 +1,5 @@
+outs:
+- md5: 9fd12c9deb881c95ad81e199485afd1b
+  size: 267703
+  hash: md5
+  path: freMTPL2sev.parquet

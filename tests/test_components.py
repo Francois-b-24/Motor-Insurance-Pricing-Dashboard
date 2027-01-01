@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
-from src.components import fmt_number, kpi_card, section_header
+from insuranalytics.components import fmt_number, kpi_card, section_header
 
 
 def _captured_html(call_fn):
     """Call ``call_fn`` and return the HTML passed to ``st.markdown``."""
-    with patch("src.components.st.markdown") as markdown:
+    with patch("insuranalytics.components.st.markdown") as markdown:
         call_fn()
     assert markdown.called
     return markdown.call_args.args[0]

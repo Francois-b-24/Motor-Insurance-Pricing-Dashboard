@@ -5,8 +5,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from src.data_loader import get_modeling_data
-from src.models import (
+from insuranalytics.data_loader import get_modeling_data
+from insuranalytics.models import (
     compute_lift_curve,
     compute_metrics,
     gini_coefficient,
@@ -61,6 +61,7 @@ def test_glm_frequency_offset_recovers_baseline():
     true_rate = 0.07
     cc = rng.poisson(exposure * true_rate)
     import pandas as pd
+
     X = pd.DataFrame({"const_feature": np.zeros(n)})
     X_test = X.iloc[:200].copy()
     exp_test = exposure[:200]

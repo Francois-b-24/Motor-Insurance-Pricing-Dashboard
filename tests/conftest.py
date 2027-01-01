@@ -38,22 +38,24 @@ def _make_raw_frame(n: int = 4_000, seed: int = 0) -> pd.DataFrame:
     )
     avg_claim = np.where(claim_nb > 0, total_claim / np.maximum(claim_nb, 1), 0.0)
 
-    return pd.DataFrame({
-        "IDpol": np.arange(n),
-        "Exposure": exposure,
-        "ClaimNb": claim_nb,
-        "VehPower": vehpower,
-        "VehAge": vehage,
-        "DrivAge": drivage,
-        "BonusMalus": bonusmalus,
-        "VehBrand": vehbrand,
-        "VehGas": vehgas,
-        "Area": area,
-        "Density": density,
-        "Region": region,
-        "TotalClaimAmount": total_claim,
-        "AvgClaimAmount": avg_claim,
-    })
+    return pd.DataFrame(
+        {
+            "IDpol": np.arange(n),
+            "Exposure": exposure,
+            "ClaimNb": claim_nb,
+            "VehPower": vehpower,
+            "VehAge": vehage,
+            "DrivAge": drivage,
+            "BonusMalus": bonusmalus,
+            "VehBrand": vehbrand,
+            "VehGas": vehgas,
+            "Area": area,
+            "Density": density,
+            "Region": region,
+            "TotalClaimAmount": total_claim,
+            "AvgClaimAmount": avg_claim,
+        }
+    )
 
 
 @pytest.fixture(scope="session")
@@ -74,25 +76,27 @@ def clean_frame(raw_frame: pd.DataFrame) -> pd.DataFrame:
     df = df[df["BonusMalus"].between(50, 230)].copy()
     df["Frequency"] = df["ClaimNb"] / df["Exposure"]
     df["PurePremium"] = df["TotalClaimAmount"] / df["Exposure"]
-    df["Severity"] = np.where(
-        df["ClaimNb"] > 0, df["TotalClaimAmount"] / df["ClaimNb"], 0.0
-    )
+    df["Severity"] = np.where(df["ClaimNb"] > 0, df["TotalClaimAmount"] / df["ClaimNb"], 0.0)
     df["LogDensity"] = np.log1p(df["Density"])
 
     df["DrivAge_bin"] = pd.cut(
-        df["DrivAge"], bins=[17, 25, 35, 45, 55, 65, 100],
+        df["DrivAge"],
+        bins=[17, 25, 35, 45, 55, 65, 100],
         labels=["18-25", "26-35", "36-45", "46-55", "56-65", "65+"],
     )
     df["VehAge_bin"] = pd.cut(
-        df["VehAge"], bins=[-1, 1, 5, 10, 15, 50],
+        df["VehAge"],
+        bins=[-1, 1, 5, 10, 15, 50],
         labels=["0-1", "2-5", "6-10", "11-15", "15+"],
     )
     df["VehPower_bin"] = pd.cut(
-        df["VehPower"], bins=[0, 5, 7, 9, 12, 20],
+        df["VehPower"],
+        bins=[0, 5, 7, 9, 12, 20],
         labels=["<=5", "6-7", "8-9", "10-12", "13+"],
     )
     df["BonusMalus_bin"] = pd.cut(
-        df["BonusMalus"], bins=[49, 60, 80, 100, 120, 230],
+        df["BonusMalus"],
+        bins=[49, 60, 80, 100, 120, 230],
         labels=["50-60", "61-80", "81-100", "101-120", "121+"],
     )
     return df.reset_index(drop=True)

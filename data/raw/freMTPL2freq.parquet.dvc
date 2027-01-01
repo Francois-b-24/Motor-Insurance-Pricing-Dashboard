@@ -1,0 +1,5 @@
+outs:
+- md5: 5894aaaf132506b58860011fe3990faf
+  size: 7468279
+  hash: md5
+  path: freMTPL2freq.parquet

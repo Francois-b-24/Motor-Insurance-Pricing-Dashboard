@@ -29,11 +29,11 @@ from typing import Any
 import joblib
 import pandas as pd
 
-from src.models import run_models
+from insuranalytics.models import run_models
 
 logger = logging.getLogger(__name__)
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 ARTIFACTS_DIR = REPO_ROOT / "artifacts"
 MANIFEST_PATH = ARTIFACTS_DIR / "manifest.json"
 RESULTS_PATH = ARTIFACTS_DIR / "results.joblib"
@@ -99,7 +99,8 @@ def _load_cached(expected: ModelManifest) -> tuple[dict[str, Any], ModelManifest
     if not _manifest_matches(expected, stored):
         logger.info(
             "Manifest mismatch (stored feature_hash=%s, current=%s) — retraining",
-            stored.feature_hash, expected.feature_hash,
+            stored.feature_hash,
+            expected.feature_hash,
         )
         return None
     try:
@@ -144,7 +145,8 @@ def load_or_train(
         if cached is not None:
             results, stored = cached
             logger.info(
-                "Loaded models from cache (trained_at_utc=%s)", stored.trained_at_utc,
+                "Loaded models from cache (trained_at_utc=%s)",
+                stored.trained_at_utc,
             )
             return results, stored
 

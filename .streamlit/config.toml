@@ -1,6 +1,6 @@
 # Production-safe defaults. Override via env vars or .streamlit/secrets.toml
 # in development:
-#   STREAMLIT_CLIENT_SHOWERRORDETAILS=true streamlit run app.py
+#   STREAMLIT_CLIENT_SHOWERRORDETAILS=true streamlit run app/streamlit_app.py
 [server]
 headless = true
 port = 8501

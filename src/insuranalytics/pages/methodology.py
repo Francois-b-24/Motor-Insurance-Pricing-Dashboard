@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from src.components import section_header
+from insuranalytics.components import section_header
 
 
 def render(df) -> None:
@@ -21,8 +21,7 @@ def render(df) -> None:
     )
 
     section_header("📦 Data sources")
-    st.markdown(
-        """
+    st.markdown("""
         | Source | Where | Period | Notes |
         |---|---|---|---|
         | freMTPL2freq | OpenML 41214 | 2003 – 2005 | Policy-level frequency dataset |
@@ -31,12 +30,10 @@ def render(df) -> None:
         Local parquet snapshots are produced by ``scripts/snapshot_data.py``
         and stored under ``data/raw/`` (gitignored). The loader falls back to
         OpenML when the snapshot is missing.
-        """
-    )
+        """)
 
     section_header("🧮 Modeling choices")
-    st.markdown(
-        """
+    st.markdown("""
         * **Frequency** — Poisson GLM fitted on ``ClaimNb`` with
           ``offset = log(Exposure)``. XGBoost mirrors the offset through
           ``base_margin`` so the two are directly comparable.
@@ -48,15 +45,14 @@ def render(df) -> None:
           ``drop_first=True`` for the GLM (avoids perfect collinearity) and
           ``drop_first=False`` for XGBoost (gives the trees the reference
           level explicitly).
-        * **Sub-sampling** — modeling pages use a stratified sub-sample
+        * **Sub-sampling** — modeling pages use a sub-sample
           (100 000 policies, all claim rows retained, non-claim rows
           sampled). Portfolio analysis uses the full dataset. Numbers
           between pages can therefore differ — by design.
         * **Outlier handling** — severities above the 99.5th percentile of
           non-zero claims are clipped, exposure restricted to ``[0.01, 1.0]``
           and bonus-malus to ``[50, 230]``.
-        """
-    )
+        """)
 
     section_header("⚠️ Simulated components")
     st.warning(
@@ -65,8 +61,7 @@ def render(df) -> None:
         "**simulated for illustrative purposes** and should not be read as "
         "evidence of drift, market position or behavioural response."
     )
-    st.markdown(
-        """
+    st.markdown("""
         | Page | Element | Why it is simulated |
         |---|---|---|
         | Portfolio Overview | Monthly trend (2003-2005) | Months are assigned at random over the policy population |
@@ -80,12 +75,14 @@ def render(df) -> None:
           the predictions of a single test set)
         * a quote-conversion log or a price-test A/B for elasticity
         * a price-comparison feed for competitive premiums.
-        """
-    )
+        """)
 
     section_header("📋 Known limitations")
-    st.markdown(
-        """
+    st.markdown("""
+        * **Predicted levels are too high** — policies with a claim make up
+          34 % of the modelling sub-sample against 5 % of the portfolio, and
+          this is not corrected yet. Use the models to rank risks, not to
+          read a price from the simulator.
         * No regional rating variability beyond the ``Region`` one-hot
           encoding — no fixed-effect / spatial smoothing.
         * No interaction features (e.g. ``DrivAge × BonusMalus``).
@@ -94,20 +91,17 @@ def render(df) -> None:
           (already truncated by the 99.5 % cap).
         * Demand model in the Commercial Pricing page is a single-segment
           logit; segment heterogeneity is illustrative only.
-        """
-    )
+        """)
 
     section_header("🧪 How to reproduce")
-    st.markdown(
-        """
+    st.markdown("""
         ```bash
         uv sync                              # install dependencies
         python scripts/snapshot_data.py      # download & checksum the data
         python scripts/train_and_persist.py  # persist models to artifacts/
-        streamlit run app.py
+        streamlit run app/streamlit_app.py
         ```
 
         Tests live in ``tests/`` and run via ``pytest --cov=src``. CI is
         configured in ``.github/workflows/ci.yml``.
-        """
-    )
+        """)
